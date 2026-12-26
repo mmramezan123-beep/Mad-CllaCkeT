@@ -1,0 +1,454 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Vazirmatn", system-ui, -apple-system, sans-serif;
+  --font-display: "Estedad", "Vazirmatn", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Semantic Theme Tokens mapped to CSS Custom Properties */
+  --color-canvas: var(--cl-canvas);
+  --color-surface: var(--cl-surface);
+  --color-surface-elevated: var(--cl-surface-elevated);
+  --color-surface-inset: var(--cl-surface-inset);
+  --color-surface-hover: var(--cl-surface-hover);
+  --color-line: var(--cl-border);
+  --color-line-strong: var(--cl-border-strong);
+  --color-ink: var(--cl-text-primary);
+  --color-ink-secondary: var(--cl-text-secondary);
+  --color-ink-muted: var(--cl-text-muted);
+  --color-accent: var(--cl-accent);
+  --color-accent-hover: var(--cl-accent-hover);
+  --color-accent-soft: var(--cl-accent-soft);
+  --color-accent-border: var(--cl-accent-border);
+  --color-accent-ink: var(--cl-accent-ink);
+  --color-accent-text: var(--cl-accent-text);
+
+  /* V2 Studio semantic aliases (seamlessly inherit all 3 themes & 5 accents) */
+  --color-studio-bg: var(--cl-canvas);
+  --color-studio-surface: var(--cl-surface);
+  --color-studio-elevated: var(--cl-surface-elevated);
+  --color-studio-border: var(--cl-border);
+  --color-studio-text: var(--cl-text-primary);
+  --color-studio-muted: var(--cl-text-muted);
+}
+
+/* ==========================================================================
+   1. ADAPTIVE STUDIO THEME PALETTES (60-30-10 Tonal Discipline)
+   ========================================================================== */
+
+:root,
+[data-theme="cinema_dark"] {
+  color-scheme: dark;
+  --cl-canvas: #0b0e14;
+  --cl-surface: #121620;
+  --cl-surface-elevated: #181e2c;
+  --cl-surface-inset: #0d1018;
+  --cl-surface-hover: rgba(255, 255, 255, 0.04);
+  --cl-border: rgba(255, 255, 255, 0.08);
+  --cl-border-strong: rgba(255, 255, 255, 0.15);
+  --cl-text-primary: #f1f5f9;
+  --cl-text-secondary: #a1b0c4;
+  --cl-text-muted: #6e7d94;
+  --cl-glass-bg: rgba(15, 19, 29, 0.84);
+  --cl-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px -12px rgba(0, 0, 0, 0.45);
+  --cl-shadow-overlay: 0 24px 60px -15px rgba(0, 0, 0, 0.72);
+  --cl-ambient-glow: radial-gradient(60% 40% at 50% 0%, var(--cl-accent-glow) 0%, transparent 100%);
+  --cl-scroll-thumb: rgba(148, 163, 184, 0.22);
+}
+
+[data-theme="oled_night"] {
+  color-scheme: dark;
+  --cl-canvas: #040609;
+  --cl-surface: #0b0e14;
+  --cl-surface-elevated: #121722;
+  --cl-surface-inset: #06080c;
+  --cl-surface-hover: rgba(255, 255, 255, 0.045);
+  --cl-border: rgba(255, 255, 255, 0.075);
+  --cl-border-strong: rgba(255, 255, 255, 0.14);
+  --cl-text-primary: #e8eef5;
+  --cl-text-secondary: #8c9bb0;
+  --cl-text-muted: #5a677c;
+  --cl-glass-bg: rgba(8, 10, 16, 0.88);
+  --cl-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
+  --cl-shadow-overlay: 0 24px 64px -12px rgba(0, 0, 0, 0.9);
+  --cl-ambient-glow: radial-gradient(50% 32% at 50% 0%, var(--cl-accent-glow) 0%, transparent 100%);
+  --cl-scroll-thumb: rgba(148, 163, 184, 0.18);
+}
+
+[data-theme="daylight"] {
+  color-scheme: light;
+  --cl-canvas: #f3f5f8;
+  --cl-surface: #ffffff;
+  --cl-surface-elevated: #f8fafc;
+  --cl-surface-inset: #edf1f6;
+  --cl-surface-hover: rgba(15, 23, 42, 0.04);
+  --cl-border: rgba(15, 23, 42, 0.09);
+  --cl-border-strong: rgba(15, 23, 42, 0.18);
+  --cl-text-primary: #0f172a;
+  --cl-text-secondary: #475569;
+  --cl-text-muted: #64748b;
+  --cl-glass-bg: rgba(255, 255, 255, 0.86);
+  --cl-shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 18px -10px rgba(15, 23, 42, 0.07);
+  --cl-shadow-overlay: 0 20px 50px -15px rgba(15, 23, 42, 0.18);
+  --cl-ambient-glow: radial-gradient(60% 35% at 50% 0%, var(--cl-accent-glow) 0%, transparent 100%);
+  --cl-scroll-thumb: rgba(15, 23, 42, 0.18);
+}
+
+/* ==========================================================================
+   2. CINEMA ACCENT PRESETS (10% High-Intent Accent Budget)
+   ========================================================================== */
+
+:root,
+[data-accent="amber"] {
+  --cl-accent: #f59e0b;
+  --cl-accent-hover: #fbbf24;
+  --cl-accent-soft: rgba(245, 158, 11, 0.13);
+  --cl-accent-border: rgba(245, 158, 11, 0.4);
+  --cl-accent-ink: #0b0e14;
+  --cl-accent-text: #fbbf24;
+  --cl-accent-glow: rgba(245, 158, 11, 0.08);
+}
+
+:root,
+[data-theme],
+[data-accent] {
+  --accent: var(--cl-accent);
+  --accent-soft: var(--cl-accent-soft);
+}
+
+[data-theme="daylight"][data-accent="amber"] {
+  --cl-accent: #d97706;
+  --cl-accent-hover: #b45309;
+  --cl-accent-soft: rgba(217, 119, 6, 0.11);
+  --cl-accent-border: rgba(217, 119, 6, 0.35);
+  --cl-accent-ink: #ffffff;
+  --cl-accent-text: #b45309;
+  --cl-accent-glow: rgba(217, 119, 6, 0.07);
+}
+
+[data-accent="cyan"] {
+  --cl-accent: #0ea5e9;
+  --cl-accent-hover: #38bdf8;
+  --cl-accent-soft: rgba(14, 165, 233, 0.14);
+  --cl-accent-border: rgba(14, 165, 233, 0.42);
+  --cl-accent-ink: #04131d;
+  --cl-accent-text: #38bdf8;
+  --cl-accent-glow: rgba(14, 165, 233, 0.09);
+}
+
+[data-theme="daylight"][data-accent="cyan"] {
+  --cl-accent: #0284c7;
+  --cl-accent-hover: #0369a1;
+  --cl-accent-soft: rgba(2, 132, 199, 0.11);
+  --cl-accent-border: rgba(2, 132, 199, 0.35);
+  --cl-accent-ink: #ffffff;
+  --cl-accent-text: #0369a1;
+  --cl-accent-glow: rgba(2, 132, 199, 0.07);
+}
+
+[data-accent="emerald"] {
+  --cl-accent: #10b981;
+  --cl-accent-hover: #34d399;
+  --cl-accent-soft: rgba(16, 185, 129, 0.14);
+  --cl-accent-border: rgba(16, 185, 129, 0.4);
+  --cl-accent-ink: #041911;
+  --cl-accent-text: #34d399;
+  --cl-accent-glow: rgba(16, 185, 129, 0.08);
+}
+
+[data-theme="daylight"][data-accent="emerald"] {
+  --cl-accent: #059669;
+  --cl-accent-hover: #047857;
+  --cl-accent-soft: rgba(5, 150, 105, 0.11);
+  --cl-accent-border: rgba(5, 150, 105, 0.35);
+  --cl-accent-ink: #ffffff;
+  --cl-accent-text: #047857;
+  --cl-accent-glow: rgba(5, 150, 105, 0.07);
+}
+
+[data-accent="rose"] {
+  --cl-accent: #f43f5e;
+  --cl-accent-hover: #fb7185;
+  --cl-accent-soft: rgba(244, 63, 94, 0.14);
+  --cl-accent-border: rgba(244, 63, 94, 0.42);
+  --cl-accent-ink: #ffffff;
+  --cl-accent-text: #fb7185;
+  --cl-accent-glow: rgba(244, 63, 94, 0.09);
+}
+
+[data-theme="daylight"][data-accent="rose"] {
+  --cl-accent: #e11d48;
+  --cl-accent-hover: #be123c;
+  --cl-accent-soft: rgba(225, 29, 72, 0.1);
+  --cl-accent-border: rgba(225, 29, 72, 0.32);
+  --cl-accent-ink: #ffffff;
+  --cl-accent-text: #be123c;
+  --cl-accent-glow: rgba(225, 29, 72, 0.07);
+}
+
+[data-accent="indigo"] {
+  --cl-accent: #6366f1;
+  --cl-accent-hover: #818cf8;
+  --cl-accent-soft: rgba(99, 102, 241, 0.16);
+  --cl-accent-border: rgba(99, 102, 241, 0.42);
+  --cl-accent-ink: #ffffff;
+  --cl-accent-text: #818cf8;
+  --cl-accent-glow: rgba(99, 102, 241, 0.1);
+}
+
+[data-theme="daylight"][data-accent="indigo"] {
+  --cl-accent: #4f46e5;
+  --cl-accent-hover: #4338ca;
+  --cl-accent-soft: rgba(79, 70, 229, 0.11);
+  --cl-accent-border: rgba(79, 70, 229, 0.35);
+  --cl-accent-ink: #ffffff;
+  --cl-accent-text: #4338ca;
+  --cl-accent-glow: rgba(79, 70, 229, 0.07);
+}
+
+/* ==========================================================================
+   3. DENSITY & FONT SCALE VARIABLES
+   ========================================================================== */
+
+[data-density="compact"] {
+  --cl-card-pad: 1rem;
+  --cl-section-gap: 1rem;
+  --cl-row-h: 2.35rem;
+}
+
+:root,
+[data-density="balanced"] {
+  --cl-card-pad: 1.35rem;
+  --cl-section-gap: 1.35rem;
+  --cl-row-h: 2.75rem;
+}
+
+[data-density="comfortable"] {
+  --cl-card-pad: 1.65rem;
+  --cl-section-gap: 1.65rem;
+  --cl-row-h: 3.15rem;
+}
+
+[data-font-scale="sm"] {
+  font-size: 14.5px;
+}
+
+:root,
+[data-font-scale="md"] {
+  font-size: 16px;
+}
+
+[data-font-scale="lg"] {
+  font-size: 17.5px;
+}
+
+/* ==========================================================================
+   4. BASE TYPOGRAPHY, SURFACES & SCROLLBARS
+   ========================================================================== */
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--cl-canvas);
+    color: var(--cl-text-primary);
+    direction: rtl;
+    transition: background-color 220ms ease, color 220ms ease;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--cl-canvas);
+    color: var(--cl-text-primary);
+    font-feature-settings: "ss01" on;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  ::selection {
+    background-color: var(--cl-accent-soft);
+    color: var(--cl-text-primary);
+  }
+
+  /* Focus ring for WCAG AA keyboard navigation */
+  :focus-visible {
+    outline: 2px solid var(--cl-accent);
+    outline-offset: 2px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--cl-scroll-thumb);
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--cl-accent-border);
+  }
+}
+
+/* ==========================================================================
+   5. TACTILE STUDIO PRIMITIVES
+   ========================================================================== */
+
+.tabular-nums-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.studio-surface {
+  background-color: var(--cl-surface);
+  border: 1px solid var(--cl-border);
+  box-shadow: var(--cl-shadow-card);
+}
+
+.studio-inset {
+  background-color: var(--cl-surface-inset);
+  border: 1px solid var(--cl-border);
+}
+
+.studio-glass {
+  background-color: var(--cl-glass-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.studio-card-pad {
+  padding: var(--cl-card-pad);
+}
+
+.studio-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--cl-section-gap);
+}
+
+.studio-input {
+  background-color: var(--cl-surface-inset);
+  border: 1px solid var(--cl-border-strong);
+  color: var(--cl-text-primary);
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.studio-input::placeholder {
+  color: var(--cl-text-muted);
+}
+
+.studio-input:focus {
+  border-color: var(--cl-accent);
+  outline: none;
+}
+
+.studio-ambient-canvas {
+  background-color: var(--cl-canvas);
+  background-image: var(--cl-ambient-glow);
+  background-repeat: no-repeat;
+}
+
+/* Telegram + iMessage Hybrid Messenger Primitives */
+.chat-canvas-pattern {
+  background-color: var(--cl-surface-inset);
+  background-image:
+    radial-gradient(circle at 18% 12%, var(--cl-accent-glow) 0%, transparent 46%),
+    radial-gradient(circle at 82% 88%, var(--cl-accent-glow) 0%, transparent 42%),
+    radial-gradient(var(--cl-border-strong) 0.9px, transparent 0.9px);
+  background-size: 100% 100%, 100% 100%, 22px 22px;
+  background-position: 0 0, 0 0, 0 0;
+}
+
+.chat-bubble-outgoing {
+  background-color: var(--cl-accent);
+  background-image: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.14) 0%,
+    rgba(255, 255, 255, 0) 52%,
+    rgba(0, 0, 0, 0.08) 100%
+  );
+  color: var(--cl-accent-ink);
+  box-shadow: 0 4px 14px -6px rgba(0, 0, 0, 0.32);
+}
+
+.chat-bubble-incoming {
+  background-color: var(--cl-surface);
+  border: 1px solid var(--cl-border);
+  color: var(--cl-text-primary);
+  box-shadow: 0 2px 10px -6px rgba(0, 0, 0, 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ==========================================================================
+   6. A4 RTL PRINT / PDF PRODUCTION SHEETS (Call Sheet, DPR, DOOD, Continuity)
+   ========================================================================== */
+.print-only-sheet {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    direction: rtl !important;
+    font-size: 11px !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-sheet {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .print-only-sheet table {
+    border-collapse: collapse !important;
+    width: 100% !important;
+    page-break-inside: auto;
+  }
+
+  .print-only-sheet tr {
+    page-break-inside: avoid;
+    page-break-after: auto;
+  }
+
+  .print-only-sheet th,
+  .print-only-sheet td {
+    border: 1px solid #cbd5e1 !important;
+    padding: 5px 7px !important;
+  }
+}
+

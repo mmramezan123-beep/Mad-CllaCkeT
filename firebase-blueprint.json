@@ -1,0 +1,889 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authenticated user account mapping to film crew RBAC level L1-L4",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "roleLevel": { "type": "string", "enum": ["L1", "L2", "L3", "L4"] },
+        "department": { "type": "string", "enum": ["management", "production", "cinematography", "editing", "art_support", "crew"] },
+        "crewMemberId": { "type": "string", "maxLength": 128 },
+        "roleCode": { "type": "string", "maxLength": 32 },
+        "subLeadFlag": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "roleLevel", "department", "createdAt", "updatedAt"]
+    },
+    "ClacketProject": {
+      "title": "ClacketProject",
+      "description": "Multi-project workspace definition for a film, series, documentary, or commercial production",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 160 },
+        "productionType": { "type": "string", "enum": ["feature", "series", "commercial", "documentary", "short_film", "music_video", "animation", "telefilm", "web_show", "corporate", "educational", "stage_event"] },
+        "status": { "type": "string", "enum": ["pre_production", "shooting", "post_production", "wrapped"] },
+        "directorName": { "type": "string", "maxLength": 120 },
+        "startDateIso": { "type": "string", "maxLength": 32 },
+        "summary": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["projectId", "ownerId", "title", "productionType", "status", "directorName", "startDateIso", "summary", "createdAt", "updatedAt"]
+    },
+    "CrewMember": {
+      "title": "CrewMember",
+      "description": "Non-PII public profile and performance metrics for film crew members",
+      "type": "object",
+      "properties": {
+        "memberId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "jobTitle": { "type": "string", "maxLength": 120 },
+        "roleLevel": { "type": "string", "enum": ["L1", "L2", "L3", "L4"] },
+        "department": { "type": "string", "enum": ["management", "production", "cinematography", "editing", "art_support", "crew"] },
+        "status": { "type": "string", "enum": ["on_set", "active", "off_duty"] },
+        "tasksCompleted": { "type": "integer" },
+        "onTimeRate": { "type": "integer" },
+        "stagesLogged": { "type": "integer" },
+        "avgRsvpMinutes": { "type": "integer" },
+        "assignedUid": { "type": "string", "maxLength": 128 },
+        "roleCode": { "type": "string", "maxLength": 32 },
+        "subLeadFlag": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberId", "ownerId", "projectId", "name", "jobTitle", "roleLevel", "department", "status", "tasksCompleted", "onTimeRate", "stagesLogged", "avgRsvpMinutes", "createdAt", "updatedAt"]
+    },
+    "CrewPrivate": {
+      "title": "CrewPrivate",
+      "description": "Isolated PII and financial contract details strictly restricted to L1 or self",
+      "type": "object",
+      "properties": {
+        "memberId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assignedUid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "emergencyContact": { "type": "string", "maxLength": 160 },
+        "dailyRateToman": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberId", "ownerId", "email", "phone", "dailyRateToman", "createdAt", "updatedAt"]
+    },
+    "ScheduleScene": {
+      "title": "ScheduleScene",
+      "description": "Stripboard and Jalali timeline scene entry across pre-production to post-production",
+      "type": "object",
+      "properties": {
+        "sceneId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sceneNumber": { "type": "string", "maxLength": 24 },
+        "title": { "type": "string", "maxLength": 180 },
+        "intExt": { "type": "string", "enum": ["INT", "EXT", "INT_EXT"] },
+        "dayNight": { "type": "string", "enum": ["DAY", "NIGHT", "DAWN", "DUSK"] },
+        "eighths": { "type": "integer" },
+        "shootDay": { "type": "integer" },
+        "shootDateIso": { "type": "string", "maxLength": 32 },
+        "phase": { "type": "string", "enum": ["pre_production", "production", "post_production"] },
+        "location": { "type": "string", "maxLength": 160 },
+        "department": { "type": "string", "enum": ["management", "production", "cinematography", "editing", "art_support", "crew"] },
+        "status": { "type": "string", "enum": ["scheduled", "in_progress", "wrapped", "delayed"] },
+        "conflictNote": { "type": "string", "maxLength": 300 },
+        "setupMinutes": { "type": "integer" },
+        "extrasNeededCount": { "type": "integer" },
+        "locked": { "type": "boolean" },
+        "revisionColor": { "type": "string", "enum": ["white", "blue", "pink", "yellow", "green", "goldenrod"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sceneId", "ownerId", "projectId", "sceneNumber", "title", "intExt", "dayNight", "eighths", "shootDay", "shootDateIso", "phase", "location", "department", "status", "createdAt", "updatedAt"]
+    },
+    "CallSheet": {
+      "title": "CallSheet",
+      "description": "Daily shooting call sheet synced with stripboard and department call times",
+      "type": "object",
+      "properties": {
+        "callSheetId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "shootDay": { "type": "integer" },
+        "dateIso": { "type": "string", "maxLength": 32 },
+        "title": { "type": "string", "maxLength": 180 },
+        "location": { "type": "string", "maxLength": 160 },
+        "locationAddress": { "type": "string", "maxLength": 240 },
+        "weatherSummary": { "type": "string", "maxLength": 120 },
+        "sunrise": { "type": "string", "maxLength": 16 },
+        "sunset": { "type": "string", "maxLength": 16 },
+        "generalCallTime": { "type": "string", "maxLength": 16 },
+        "deptCallTimes": { "type": "object" },
+        "sceneIds": { "type": "array" },
+        "safetyNotes": { "type": "string", "maxLength": 600 },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["callSheetId", "ownerId", "projectId", "shootDay", "dateIso", "title", "location", "weatherSummary", "sunrise", "sunset", "generalCallTime", "deptCallTimes", "sceneIds", "safetyNotes", "published", "createdAt", "updatedAt"]
+    },
+    "CallSheetRsvp": {
+      "title": "CallSheetRsvp",
+      "description": "Individual crew confirmation for a daily call sheet",
+      "type": "object",
+      "properties": {
+        "memberId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "callSheetId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "crewName": { "type": "string", "maxLength": 120 },
+        "roleLevel": { "type": "string", "enum": ["L1", "L2", "L3", "L4"] },
+        "department": { "type": "string", "enum": ["management", "production", "cinematography", "editing", "art_support", "crew"] },
+        "confirmed": { "type": "boolean" },
+        "confirmedByUid": { "type": "string", "maxLength": 128 },
+        "note": { "type": "string", "maxLength": 240 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberId", "callSheetId", "ownerId", "projectId", "crewName", "roleLevel", "department", "confirmed", "updatedAt"]
+    },
+    "DailyReport": {
+      "title": "DailyReport",
+      "description": "Daily Production Report (DPR) comparing planned vs actual pages and setups",
+      "type": "object",
+      "properties": {
+        "reportId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "shootDay": { "type": "integer" },
+        "dateIso": { "type": "string", "maxLength": 32 },
+        "plannedEighths": { "type": "integer" },
+        "shotEighths": { "type": "integer" },
+        "plannedSetups": { "type": "integer" },
+        "completedSetups": { "type": "integer" },
+        "wrapTime": { "type": "string", "maxLength": 16 },
+        "delayMinutes": { "type": "integer" },
+        "delayReason": { "type": "string", "maxLength": 300 },
+        "sceneNotes": { "type": "string", "maxLength": 1000 },
+        "authorName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reportId", "ownerId", "projectId", "shootDay", "dateIso", "plannedEighths", "shotEighths", "plannedSetups", "completedSetups", "wrapTime", "delayMinutes", "sceneNotes", "authorName", "createdAt", "updatedAt"]
+    },
+    "ProductionTask": {
+      "title": "ProductionTask",
+      "description": "Department task with 4-tier L1-L4 RBAC visibility, timeline/scene linkage, dependency tracking, and multi-stage completion checklist",
+      "type": "object",
+      "properties": {
+        "taskId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "visibility": { "type": "string", "enum": ["l1_only", "l1_l2", "l1_l3", "all_crew"] },
+        "title": { "type": "string", "maxLength": 180 },
+        "description": { "type": "string", "maxLength": 800 },
+        "phase": { "type": "string", "enum": ["pre_production", "production", "post_production"] },
+        "department": { "type": "string", "enum": ["management", "production", "cinematography", "editing", "art_support", "crew"] },
+        "sceneId": { "type": "string", "maxLength": 128 },
+        "sceneNumber": { "type": "string", "maxLength": 24 },
+        "shootDay": { "type": "integer" },
+        "startDateIso": { "type": "string", "maxLength": 32 },
+        "dependsOnTaskIds": { "type": "array" },
+        "milestoneTag": { "type": "string", "maxLength": 64 },
+        "assigneeMemberId": { "type": "string", "maxLength": 128 },
+        "assigneeName": { "type": "string", "maxLength": 120 },
+        "assigneeUid": { "type": "string", "maxLength": 128 },
+        "priority": { "type": "string", "enum": ["critical", "high", "medium", "low"] },
+        "status": { "type": "string", "enum": ["queued", "in_progress", "pending_review", "revision", "approved"] },
+        "dueDateIso": { "type": "string", "maxLength": 32 },
+        "stages": { "type": "array" },
+        "progressPercent": { "type": "integer" },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["taskId", "ownerId", "projectId", "visibility", "title", "description", "phase", "department", "assigneeMemberId", "assigneeName", "priority", "status", "dueDateIso", "stages", "progressPercent", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "BudgetItem": {
+      "title": "BudgetItem",
+      "description": "L1-only ATL/BTL budget account item with daily hot cost variance in Toman",
+      "type": "object",
+      "properties": {
+        "itemId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "accountCode": { "type": "string", "maxLength": 24 },
+        "category": { "type": "string", "enum": ["ATL", "BTL", "POST", "CONTINGENCY"] },
+        "department": { "type": "string", "enum": ["management", "production", "cinematography", "editing", "art_support", "crew"] },
+        "title": { "type": "string", "maxLength": 180 },
+        "plannedToman": { "type": "integer" },
+        "actualToman": { "type": "integer" },
+        "hotCostToman": { "type": "integer" },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["itemId", "ownerId", "projectId", "accountCode", "category", "department", "title", "plannedToman", "actualToman", "hotCostToman", "createdAt", "updatedAt"]
+    },
+    "ProjectDocument": {
+      "title": "ProjectDocument",
+      "description": "Department file metadata and version history (L1/L2 write, L3 read-only)",
+      "type": "object",
+      "properties": {
+        "docId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "visibility": { "type": "string", "enum": ["l1_l3"] },
+        "title": { "type": "string", "maxLength": 180 },
+        "category": { "type": "string", "enum": ["script", "shotlist", "storyboard", "dailies", "logistics", "editing"] },
+        "department": { "type": "string", "enum": ["management", "production", "cinematography", "editing", "art_support", "crew"] },
+        "version": { "type": "string", "maxLength": 32 },
+        "summary": { "type": "string", "maxLength": 600 },
+        "uploadedByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["docId", "ownerId", "projectId", "visibility", "title", "category", "department", "version", "summary", "uploadedByName", "createdAt", "updatedAt"]
+    },
+    "ChannelMessage": {
+      "title": "ChannelMessage",
+      "description": "Real-time department chat and announcement message with channel-level RBAC",
+      "type": "object",
+      "properties": {
+        "messageId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "channel": { "type": "string", "enum": ["general", "management", "production", "cinematography", "editing", "art_support"] },
+        "senderUid": { "type": "string", "maxLength": 128 },
+        "senderName": { "type": "string", "maxLength": 120 },
+        "senderRole": { "type": "string", "enum": ["L1", "L2", "L3", "L4"] },
+        "body": { "type": "string", "maxLength": 1000 },
+        "linkedTaskTitle": { "type": "string", "maxLength": 180 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["messageId", "ownerId", "projectId", "channel", "senderUid", "senderName", "senderRole", "body", "createdAt"]
+    },
+    "LiveNotification": {
+      "title": "LiveNotification",
+      "description": "Instant alert dispatched to targeted levels or departments",
+      "type": "object",
+      "properties": {
+        "notifId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetScope": { "type": "string", "enum": ["all", "L1", "L2", "L3", "L4"] },
+        "targetDepartment": { "type": "string", "enum": ["all", "management", "production", "cinematography", "editing", "art_support", "crew"] },
+        "title": { "type": "string", "maxLength": 160 },
+        "body": { "type": "string", "maxLength": 500 },
+        "kind": { "type": "string", "enum": ["callsheet", "task", "bottleneck", "budget", "automation"] },
+        "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+        "readByUids": { "type": "array" },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["notifId", "ownerId", "projectId", "targetScope", "targetDepartment", "title", "body", "kind", "severity", "readByUids", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "AutomationRule": {
+      "title": "AutomationRule",
+      "description": "Event-driven automation trigger linking production milestones to tasks and alerts",
+      "type": "object",
+      "properties": {
+        "ruleId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "visibility": { "type": "string", "enum": ["l1_l2"] },
+        "name": { "type": "string", "maxLength": 160 },
+        "triggerEvent": { "type": "string", "enum": ["scene_wrapped", "task_completed", "budget_overrun", "callsheet_published"] },
+        "sourceDepartment": { "type": "string", "enum": ["management", "production", "cinematography", "editing", "art_support", "crew"] },
+        "targetDepartment": { "type": "string", "enum": ["management", "production", "cinematography", "editing", "art_support", "crew"] },
+        "actionSummary": { "type": "string", "maxLength": 240 },
+        "enabled": { "type": "boolean" },
+        "runsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ruleId", "ownerId", "projectId", "visibility", "name", "triggerEvent", "sourceDepartment", "targetDepartment", "actionSummary", "enabled", "runsCount", "createdAt", "updatedAt"]
+    },
+    "StoryboardShot": {
+      "title": "StoryboardShot",
+      "description": "Optical storyboard shot linked to a fixed scene with actor mannequins, locked wardrobe, camera body, and lens brand simulation",
+      "type": "object",
+      "properties": {
+        "shotId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sceneId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sceneNumber": { "type": "string", "maxLength": 24 },
+        "shotNumber": { "type": "string", "maxLength": 24 },
+        "orderIndex": { "type": "integer" },
+        "title": { "type": "string", "maxLength": 180 },
+        "setId": { "type": "string", "maxLength": 64 },
+        "lightingMood": { "type": "string", "maxLength": 64 },
+        "shotSize": { "type": "string", "enum": ["EWS", "WS", "FS", "MS", "MCU", "CU", "ECU", "OTS", "POV"] },
+        "cameraAngle": { "type": "string", "enum": ["eye_level", "low_angle", "high_angle", "dutch", "overhead"] },
+        "cameraMovement": { "type": "string", "maxLength": 80 },
+        "cameraBodyId": { "type": "string", "maxLength": 64 },
+        "lensBrandId": { "type": "string", "maxLength": 64 },
+        "focalLengthMm": { "type": "integer" },
+        "tStop": { "type": "number" },
+        "focusDistanceM": { "type": "number" },
+        "aspectRatio": { "type": "string", "enum": ["2.39:1", "1.85:1", "16:9", "4:3"] },
+        "durationSec": { "type": "integer" },
+        "actors": { "type": "array" },
+        "actionNotes": { "type": "string", "maxLength": 800 },
+        "dialogue": { "type": "string", "maxLength": 500 },
+        "directorNotes": { "type": "string", "maxLength": 500 },
+        "previz3dState": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["shotId", "ownerId", "projectId", "sceneId", "sceneNumber", "shotNumber", "orderIndex", "title", "setId", "lightingMood", "shotSize", "cameraAngle", "cameraMovement", "cameraBodyId", "lensBrandId", "focalLengthMm", "tStop", "focusDistanceM", "aspectRatio", "durationSec", "actors", "actionNotes", "dialogue", "createdAt", "updatedAt"]
+    },
+    "ScriptBreakdown": {
+      "title": "ScriptBreakdown",
+      "description": "Scene-level screenplay breakdown and 9-category element tags feeding DOOD and Call Sheets",
+      "type": "object",
+      "properties": {
+        "breakdownId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "visibility": { "type": "string", "enum": ["l1_l3"] },
+        "sceneId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sceneNumber": { "type": "string", "maxLength": 24 },
+        "sceneTitle": { "type": "string", "maxLength": 220 },
+        "scriptText": { "type": "string", "maxLength": 8000 },
+        "elements": { "type": "array" },
+        "linedCoverage": { "type": "array" },
+        "version": { "type": "string", "maxLength": 32 },
+        "updatedByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["breakdownId", "ownerId", "projectId", "visibility", "sceneId", "sceneNumber", "sceneTitle", "scriptText", "elements", "version", "updatedByName", "createdAt", "updatedAt"]
+    },
+    "ContinuityTake": {
+      "title": "ContinuityTake",
+      "description": "On-set script supervisor digital slate take log aggregating into Daily Production Reports",
+      "type": "object",
+      "properties": {
+        "takeId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "shootDay": { "type": "integer" },
+        "sceneId": { "type": "string", "maxLength": 128 },
+        "sceneNumber": { "type": "string", "maxLength": 24 },
+        "shotNumber": { "type": "string", "maxLength": 24 },
+        "takeNumber": { "type": "integer" },
+        "isCircleTake": { "type": "boolean" },
+        "cameraRoll": { "type": "string", "maxLength": 32 },
+        "soundRoll": { "type": "string", "maxLength": 32 },
+        "lensSpec": { "type": "string", "maxLength": 120 },
+        "durationSec": { "type": "integer" },
+        "eyeline": { "type": "string", "maxLength": 200 },
+        "continuityNotes": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["good", "ng", "false_start", "hold"] },
+        "loggedByName": { "type": "string", "maxLength": 120 },
+        "syncedToDpr": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["takeId", "ownerId", "projectId", "shootDay", "sceneId", "sceneNumber", "shotNumber", "takeNumber", "isCircleTake", "cameraRoll", "soundRoll", "lensSpec", "durationSec", "eyeline", "continuityNotes", "status", "loggedByName", "syncedToDpr", "createdAt", "updatedAt"]
+    },
+    "DailiesReview": {
+      "title": "DailiesReview",
+      "description": "Frame-accurate dailies and rough-cut review item with SMPTE timecoded comments",
+      "type": "object",
+      "properties": {
+        "reviewId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "visibility": { "type": "string", "enum": ["l1_l3"] },
+        "title": { "type": "string", "maxLength": 180 },
+        "sceneNumber": { "type": "string", "maxLength": 24 },
+        "version": { "type": "string", "maxLength": 32 },
+        "durationSec": { "type": "integer" },
+        "status": { "type": "string", "enum": ["pending_review", "revision", "approved"] },
+        "circleTakeRef": { "type": "string", "maxLength": 64 },
+        "thumbnailSetId": { "type": "string", "maxLength": 64 },
+        "uploaderName": { "type": "string", "maxLength": 120 },
+        "comments": { "type": "array" },
+        "fps": { "type": "integer" },
+        "videoUrl": { "type": "string", "maxLength": 500 },
+        "localVideoId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reviewId", "ownerId", "projectId", "visibility", "title", "sceneNumber", "version", "durationSec", "status", "thumbnailSetId", "uploaderName", "comments", "createdAt", "updatedAt"]
+    },
+    "ProductionLocation": {
+      "title": "ProductionLocation",
+      "description": "Scouted filming location with permit status, power/parking/sound notes, and map/photo references",
+      "type": "object",
+      "properties": {
+        "locationId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 160 },
+        "address": { "type": "string", "maxLength": 240 },
+        "mapUrl": { "type": "string", "maxLength": 500 },
+        "permitStatus": { "type": "string", "enum": ["approved", "pending", "expired"] },
+        "dailyFeeToman": { "type": "integer" },
+        "powerSpecs": { "type": "string", "maxLength": 300 },
+        "parkingNotes": { "type": "string", "maxLength": 300 },
+        "soundNotes": { "type": "string", "maxLength": 300 },
+        "contactName": { "type": "string", "maxLength": 120 },
+        "contactPhone": { "type": "string", "maxLength": 40 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "localPhotoId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["locationId", "ownerId", "projectId", "name", "address", "permitStatus", "dailyFeeToman", "powerSpecs", "parkingNotes", "soundNotes", "contactName", "createdAt", "updatedAt"]
+    },
+    "EquipmentItem": {
+      "title": "EquipmentItem",
+      "description": "Camera, lens, lighting, grip, sound, and power gear rental inventory synced to shoot days",
+      "type": "object",
+      "properties": {
+        "equipmentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "visibility": { "type": "string", "enum": ["l1_l3"] },
+        "name": { "type": "string", "maxLength": 180 },
+        "category": { "type": "string", "enum": ["camera", "lens", "lighting", "grip", "sound", "power"] },
+        "vendorName": { "type": "string", "maxLength": 120 },
+        "serialNumber": { "type": "string", "maxLength": 64 },
+        "quantity": { "type": "integer" },
+        "dailyRateToman": { "type": "integer" },
+        "status": { "type": "string", "enum": ["reserved", "checked_out", "returned", "damaged"] },
+        "assignedShootDays": { "type": "array" },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["equipmentId", "ownerId", "projectId", "visibility", "name", "category", "vendorName", "serialNumber", "quantity", "dailyRateToman", "status", "assignedShootDays", "notes", "createdAt", "updatedAt"]
+    },
+    "CrewTimecard": {
+      "title": "CrewTimecard",
+      "description": "Daily crew timecard logging call-in, meal breaks, wrap-out, overtime, and meal penalties",
+      "type": "object",
+      "properties": {
+        "timecardId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "visibility": { "type": "string", "enum": ["l1_l3"] },
+        "memberId": { "type": "string", "maxLength": 128 },
+        "crewName": { "type": "string", "maxLength": 120 },
+        "department": { "type": "string", "enum": ["management", "production", "cinematography", "editing", "art_support", "crew"] },
+        "shootDay": { "type": "integer" },
+        "dateIso": { "type": "string", "maxLength": 32 },
+        "callIn": { "type": "string", "maxLength": 16 },
+        "mealOut": { "type": "string", "maxLength": 16 },
+        "mealIn": { "type": "string", "maxLength": 16 },
+        "wrapOut": { "type": "string", "maxLength": 16 },
+        "regularHours": { "type": "number" },
+        "overtimeHours": { "type": "number" },
+        "mealPenaltyCount": { "type": "integer" },
+        "status": { "type": "string", "enum": ["draft", "submitted", "approved"] },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["timecardId", "ownerId", "projectId", "visibility", "memberId", "crewName", "department", "shootDay", "dateIso", "callIn", "mealOut", "mealIn", "wrapOut", "regularHours", "overtimeHours", "mealPenaltyCount", "status", "notes", "createdAt", "updatedAt"]
+    },
+    "PurchaseOrder": {
+      "title": "PurchaseOrder",
+      "description": "L1-only production purchase order and expense ledger entry linked to budget accounts",
+      "type": "object",
+      "properties": {
+        "poId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "budgetItemId": { "type": "string", "maxLength": 128 },
+        "accountCode": { "type": "string", "maxLength": 24 },
+        "vendorName": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 300 },
+        "amountToman": { "type": "integer" },
+        "dateIso": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "enum": ["pending", "approved", "paid"] },
+        "receiptUrl": { "type": "string", "maxLength": 500 },
+        "receiptLocalMediaId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["poId", "ownerId", "projectId", "budgetItemId", "accountCode", "vendorName", "description", "amountToman", "dateIso", "status", "createdAt", "updatedAt"]
+    },
+    "ExtraPerson": {
+      "title": "ExtraPerson",
+      "description": "Independent extras registry tracking check-in, makeup, wardrobe sizing, on-set status, and vouchers",
+      "type": "object",
+      "properties": {
+        "extraId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "visibility": { "type": "string", "enum": ["l1_l3"] },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "nationalIdMasked": { "type": "string", "maxLength": 32 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "gender": { "type": "string", "enum": ["male", "female"] },
+        "ageGroup": { "type": "string", "enum": ["child", "young", "adult", "senior"] },
+        "clothingSize": { "type": "string", "maxLength": 16 },
+        "shoeSize": { "type": "string", "maxLength": 16 },
+        "assignedScenes": { "type": "array" },
+        "shootDay": { "type": "integer" },
+        "callTime": { "type": "string", "maxLength": 16 },
+        "status": { "type": "string", "enum": ["waiting", "makeup", "wardrobe", "on_set", "settled"] },
+        "voucherSigned": { "type": "boolean" },
+        "dailyFeeToman": { "type": "integer" },
+        "wardrobeNote": { "type": "string", "maxLength": 300 },
+        "makeupNote": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["extraId", "ownerId", "projectId", "visibility", "fullName", "nationalIdMasked", "phone", "gender", "ageGroup", "clothingSize", "shoeSize", "assignedScenes", "shootDay", "callTime", "status", "voucherSigned", "dailyFeeToman", "wardrobeNote", "makeupNote", "createdAt", "updatedAt"]
+    },
+    "LookbookAsset": {
+      "title": "LookbookAsset",
+      "description": "Locked visual continuity lookbook for color palettes, wardrobe locks, set materials, and makeup tests",
+      "type": "object",
+      "properties": {
+        "assetId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kind": { "type": "string", "enum": ["color_palette", "wardrobe_lock", "set_material", "makeup_test"] },
+        "title": { "type": "string", "maxLength": 160 },
+        "sceneNumbers": { "type": "array" },
+        "characterName": { "type": "string", "maxLength": 120 },
+        "swatches": { "type": "array" },
+        "materialFinish": { "type": "string", "maxLength": 240 },
+        "lightingTempK": { "type": "integer" },
+        "revisionColor": { "type": "string", "enum": ["white", "blue", "pink", "yellow", "green", "goldenrod"] },
+        "locked": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["assetId", "ownerId", "projectId", "kind", "title", "sceneNumbers", "swatches", "materialFinish", "lightingTempK", "revisionColor", "locked", "notes", "createdAt", "updatedAt"]
+    },
+    "DepartmentPackage": {
+      "title": "DepartmentPackage",
+      "description": "Bundled vendor equipment/logistics package per department with daily, weekly, or flat billing",
+      "type": "object",
+      "properties": {
+        "packageId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "visibility": { "type": "string", "enum": ["l1_l3"] },
+        "department": { "type": "string", "enum": ["management", "production", "cinematography", "editing", "art_support", "crew"] },
+        "title": { "type": "string", "maxLength": 180 },
+        "vendorName": { "type": "string", "maxLength": 120 },
+        "itemsSummary": { "type": "string", "maxLength": 500 },
+        "billingUnit": { "type": "string", "enum": ["daily", "weekly", "flat"] },
+        "unitCostToman": { "type": "integer" },
+        "quantityDays": { "type": "integer" },
+        "status": { "type": "string", "enum": ["quoted", "reserved", "confirmed", "on_set", "returned"] },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["packageId", "ownerId", "projectId", "visibility", "department", "title", "vendorName", "itemsSummary", "billingUnit", "unitCostToman", "quantityDays", "status", "createdAt", "updatedAt"]
+    },
+    "AvailabilityBlock": {
+      "title": "AvailabilityBlock",
+      "description": "Cast blackout dates and location permit approval/pending calendar blocks",
+      "type": "object",
+      "properties": {
+        "blockId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "entityType": { "type": "string", "enum": ["cast", "location", "equipment"] },
+        "entityName": { "type": "string", "maxLength": 140 },
+        "startDateIso": { "type": "string", "maxLength": 32 },
+        "endDateIso": { "type": "string", "maxLength": 32 },
+        "shootDaysAffected": { "type": "array" },
+        "kind": { "type": "string", "enum": ["blackout", "permit_pending", "permit_approved", "hold"] },
+        "permitRef": { "type": "string", "maxLength": 64 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["blockId", "ownerId", "projectId", "entityType", "entityName", "startDateIso", "endDateIso", "shootDaysAffected", "kind", "notes", "createdAt", "updatedAt"]
+    },
+    "VoiceWasteTask": {
+      "title": "VoiceWasteTask",
+      "description": "On-set voice-to-task and offline-queued urgent production action item",
+      "type": "object",
+      "properties": {
+        "wasteId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 180 },
+        "department": { "type": "string", "enum": ["management", "production", "cinematography", "editing", "art_support", "crew"] },
+        "sceneNumber": { "type": "string", "maxLength": 24 },
+        "urgency": { "type": "string", "enum": ["immediate", "today", "next_day"] },
+        "source": { "type": "string", "enum": ["voice", "text", "quick_text"] },
+        "transcript": { "type": "string", "maxLength": 800 },
+        "status": { "type": "string", "enum": ["raw", "suggested", "approved", "assigned", "open", "in_progress", "resolved", "done"] },
+        "assigneeName": { "type": "string", "maxLength": 120 },
+        "approvedByName": { "type": "string", "maxLength": 120 },
+        "linkedTaskId": { "type": "string", "maxLength": 128 },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["wasteId", "ownerId", "projectId", "title", "department", "sceneNumber", "urgency", "source", "transcript", "status", "createdByUid", "createdByName", "createdAt", "updatedAt"]
+    },
+    "PostStage": {
+      "title": "PostStage",
+      "description": "Linear and parallel post-production milestone tracking rough cut through DCP delivery",
+      "type": "object",
+      "properties": {
+        "stageId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "visibility": { "type": "string", "enum": ["l1_l3"] },
+        "orderIndex": { "type": "integer" },
+        "title": { "type": "string", "maxLength": 180 },
+        "track": { "type": "string", "enum": ["linear", "parallel_color", "parallel_sound"] },
+        "status": { "type": "string", "enum": ["pending", "in_progress", "review", "approved"] },
+        "progressPercent": { "type": "integer" },
+        "ownerName": { "type": "string", "maxLength": 120 },
+        "dueDateIso": { "type": "string", "maxLength": 32 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["stageId", "ownerId", "projectId", "visibility", "orderIndex", "title", "track", "status", "progressPercent", "ownerName", "dueDateIso", "notes", "createdAt", "updatedAt"]
+    },
+    "FestivalTarget": {
+      "title": "FestivalTarget",
+      "description": "Film festival submission target, EPK readiness, fee, and deadline tracker",
+      "type": "object",
+      "properties": {
+        "targetId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "visibility": { "type": "string", "enum": ["l1_l3"] },
+        "name": { "type": "string", "maxLength": 160 },
+        "country": { "type": "string", "maxLength": 80 },
+        "tier": { "type": "string", "enum": ["A-List", "Regional", "National"] },
+        "deadlineIso": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "enum": ["research", "epk_prep", "submitted", "selected"] },
+        "feeToman": { "type": "integer" },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["targetId", "ownerId", "projectId", "visibility", "name", "country", "tier", "deadlineIso", "status", "feeToman", "notes", "createdAt", "updatedAt"]
+    },
+    "AuditLogEntry": {
+      "title": "AuditLogEntry",
+      "description": "Immutable append-only audit trail for sensitive RBAC, financial, schedule, and deletion mutations (L1 read-only)",
+      "type": "object",
+      "properties": {
+        "logId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "actorRole": { "type": "string", "enum": ["L1", "L2", "L3", "L4"] },
+        "action": { "type": "string", "maxLength": 64 },
+        "entityType": { "type": "string", "maxLength": 48 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["logId", "ownerId", "projectId", "actorUid", "actorName", "actorRole", "action", "entityType", "entityId", "summary", "severity", "createdAt"]
+    },
+    "ActorScriptNote": {
+      "title": "ActorScriptNote",
+      "description": "Cloud-persisted actor emotional arc beat and continuity annotation per scene",
+      "type": "object",
+      "properties": {
+        "noteId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sceneId": { "type": "string", "maxLength": 128 },
+        "sceneNumber": { "type": "string", "maxLength": 24 },
+        "characterName": { "type": "string", "maxLength": 120 },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "shootDay": { "type": "integer" },
+        "location": { "type": "string", "maxLength": 160 },
+        "beforeEmotion": { "type": "string", "maxLength": 400 },
+        "peakBeat": { "type": "string", "maxLength": 400 },
+        "afterEmotion": { "type": "string", "maxLength": 400 },
+        "continuityProp": { "type": "string", "maxLength": 200 },
+        "wardrobeNote": { "type": "string", "maxLength": 240 },
+        "keyLine": { "type": "string", "maxLength": 400 },
+        "personalNote": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["noteId", "ownerId", "projectId", "sceneId", "sceneNumber", "characterName", "actorName", "shootDay", "location", "beforeEmotion", "peakBeat", "afterEmotion", "continuityProp", "wardrobeNote", "keyLine", "personalNote", "createdAt", "updatedAt"]
+    },
+    "DitBackupLog": {
+      "title": "DitBackupLog",
+      "description": "Persisted 3-2-1 DIT card backup log with checksum verification (L1-L3)",
+      "type": "object",
+      "properties": {
+        "backupId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "projectId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "visibility": { "type": "string", "enum": ["l1_l3"] },
+        "shootDay": { "type": "integer" },
+        "sceneNumber": { "type": "string", "maxLength": 24 },
+        "cardLabel": { "type": "string", "maxLength": 48 },
+        "drivePrimary": { "type": "string", "maxLength": 160 },
+        "driveBackup": { "type": "string", "maxLength": 160 },
+        "driveOffsite": { "type": "string", "maxLength": 160 },
+        "checksumAlgorithm": { "type": "string", "enum": ["SHA-256", "xxHash64"] },
+        "checksumHash": { "type": "string", "maxLength": 128 },
+        "proxyFormat": { "type": "string", "enum": ["ProRes422Proxy_1080p", "H264_1080p"] },
+        "verified321": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 400 },
+        "loggedByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["backupId", "ownerId", "projectId", "visibility", "shootDay", "sceneNumber", "cardLabel", "drivePrimary", "driveBackup", "driveOffsite", "checksumAlgorithm", "checksumHash", "proxyFormat", "verified321", "notes", "loggedByName", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Authenticated user role and department mapping"
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/ClacketProject" },
+      "description": "Multi-project workspace metadata"
+    },
+    "/crewMembers/{memberId}": {
+      "schema": { "$ref": "#/entities/CrewMember" },
+      "description": "Public crew roster and performance telemetry"
+    },
+    "/crewPrivate/{memberId}": {
+      "schema": { "$ref": "#/entities/CrewPrivate" },
+      "description": "Isolated PII and financial rates strictly accessible by L1 or the member themselves"
+    },
+    "/scheduleScenes/{sceneId}": {
+      "schema": { "$ref": "#/entities/ScheduleScene" },
+      "description": "Stripboard and Jalali production schedule scenes"
+    },
+    "/callSheets/{callSheetId}": {
+      "schema": { "$ref": "#/entities/CallSheet" },
+      "description": "Daily on-set call sheets"
+    },
+    "/callSheets/{callSheetId}/rsvps/{memberId}": {
+      "schema": { "$ref": "#/entities/CallSheetRsvp" },
+      "description": "Per-crew confirmation records for a daily call sheet"
+    },
+    "/dailyReports/{reportId}": {
+      "schema": { "$ref": "#/entities/DailyReport" },
+      "description": "Daily Production Reports (DPR) tracking planned vs shot pages"
+    },
+    "/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/ProductionTask" },
+      "description": "Multi-stage tasks for L1-L3 crew"
+    },
+    "/budgetItems/{itemId}": {
+      "schema": { "$ref": "#/entities/BudgetItem" },
+      "description": "L1-only ATL/BTL budget items and daily Hot Costs in Toman"
+    },
+    "/documents/{docId}": {
+      "schema": { "$ref": "#/entities/ProjectDocument" },
+      "description": "Department files (L1/L2 write, L3 read-only)"
+    },
+    "/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChannelMessage" },
+      "description": "Real-time department chat messages with channel RBAC"
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/LiveNotification" },
+      "description": "Real-time notifications dispatched to crew"
+    },
+    "/automationRules/{ruleId}": {
+      "schema": { "$ref": "#/entities/AutomationRule" },
+      "description": "Production workflow automation triggers"
+    },
+    "/storyboardShots/{shotId}": {
+      "schema": { "$ref": "#/entities/StoryboardShot" },
+      "description": "Optical storyboard shots with actor mannequin blocking and camera/lens configurations"
+    },
+    "/scriptBreakdowns/{breakdownId}": {
+      "schema": { "$ref": "#/entities/ScriptBreakdown" },
+      "description": "Scene-level screenplay breakdown and 9-category element tagging"
+    },
+    "/continuityLogs/{takeId}": {
+      "schema": { "$ref": "#/entities/ContinuityTake" },
+      "description": "On-set script supervisor continuity and digital slate take logs"
+    },
+    "/dailiesReviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/DailiesReview" },
+      "description": "Frame-accurate dailies and rough-cut review items with SMPTE timecoded comments"
+    },
+    "/locations/{locationId}": {
+      "schema": { "$ref": "#/entities/ProductionLocation" },
+      "description": "Scouted filming locations, permits, and logistics metadata"
+    },
+    "/equipmentItems/{equipmentId}": {
+      "schema": { "$ref": "#/entities/EquipmentItem" },
+      "description": "Production gear rental inventory and check-out status (L1-L3)"
+    },
+    "/timecards/{timecardId}": {
+      "schema": { "$ref": "#/entities/CrewTimecard" },
+      "description": "Daily crew timecards tracking call-in, meals, wrap, and overtime (L1-L3)"
+    },
+    "/purchaseOrders/{poId}": {
+      "schema": { "$ref": "#/entities/PurchaseOrder" },
+      "description": "L1-only purchase orders and expense ledger entries"
+    },
+    "/extrasRegistry/{extraId}": {
+      "schema": { "$ref": "#/entities/ExtraPerson" },
+      "description": "Extras onboarding, wardrobe/makeup status, and signed voucher records (L1-L3)"
+    },
+    "/lookbookAssets/{assetId}": {
+      "schema": { "$ref": "#/entities/LookbookAsset" },
+      "description": "Locked color palettes, wardrobe locks, and set material continuity locker"
+    },
+    "/deptPackages/{packageId}": {
+      "schema": { "$ref": "#/entities/DepartmentPackage" },
+      "description": "Department equipment and vendor packages (L1-L3)"
+    },
+    "/availabilities/{blockId}": {
+      "schema": { "$ref": "#/entities/AvailabilityBlock" },
+      "description": "Cast blackout dates and filming location permit blocks"
+    },
+    "/voiceWasteTasks/{wasteId}": {
+      "schema": { "$ref": "#/entities/VoiceWasteTask" },
+      "description": "Voice-to-task on-set production issues and offline synced tasks"
+    },
+    "/postStages/{stageId}": {
+      "schema": { "$ref": "#/entities/PostStage" },
+      "description": "Post-production linear and parallel stages (L1-L3)"
+    },
+    "/festivalTargets/{targetId}": {
+      "schema": { "$ref": "#/entities/FestivalTarget" },
+      "description": "International and national film festival submission targets (L1-L3)"
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLogEntry" },
+      "description": "Immutable append-only audit trail for sensitive operations (L1 read-only)"
+    },
+    "/actorScriptNotes/{noteId}": {
+      "schema": { "$ref": "#/entities/ActorScriptNote" },
+      "description": "Cloud-persisted emotional script beats and actor continuity notes"
+    },
+    "/ditBackupLogs/{backupId}": {
+      "schema": { "$ref": "#/entities/DitBackupLog" },
+      "description": "Persisted 3-2-1 DIT card backup and checksum verification logs (L1-L3)"
+    }
+  }
+}

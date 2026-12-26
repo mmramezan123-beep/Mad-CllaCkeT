@@ -1,0 +1,11 @@
+{
+  "name": "armin Remix کلاکت | مدیریت یکپارچه تولید فیلم",
+  "description": "پلتفرم یکپارچه مدیریت تولید فیلم از پیش‌تولید تا پست‌پروداکشن با کنترل دسترسی چهارسطحی L1 تا L4، آفیش و کال‌شیت زنده، بودجه‌بندی هوشمند به تومان و دستیار تحلیل گلوگاه.c",
+  "requestFramePermissions": [
+    "microphone",
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

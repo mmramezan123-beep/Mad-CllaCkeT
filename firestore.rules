@@ -1,0 +1,1530 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 0: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================
+    // Global Hardened Primitives
+    // =========================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email is string && request.auth.token.email.lower() == 'm.m.ramezan123@gmail.com';
+    }
+
+    function userDocExists() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userRole() {
+      return isBootstrappedAdmin()
+        ? 'L1'
+        : (userDocExists() ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.roleLevel : 'L4');
+    }
+
+    function userDepartment() {
+      return isBootstrappedAdmin()
+        ? 'management'
+        : (userDocExists() ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data.department : 'crew');
+    }
+
+    function isL1() {
+      return isVerified() && (isBootstrappedAdmin() || userRole() == 'L1');
+    }
+
+    function isL2() {
+      return isVerified() && userRole() == 'L2';
+    }
+
+    function isL3() {
+      return isVerified() && userRole() == 'L3';
+    }
+
+    function isL1ToL3() {
+      return isL1() || isL2() || isL3();
+    }
+
+    function isValidRoleLevel(role) {
+      return role in ['L1', 'L2', 'L3', 'L4'];
+    }
+
+    function isValidDepartment(dept) {
+      return dept in ['management', 'production', 'cinematography', 'editing', 'art_support', 'crew'];
+    }
+
+    function isValidPhase(phase) {
+      return phase in ['pre_production', 'production', 'post_production'];
+    }
+
+    function canAccessMessageChannel(channel) {
+      return channel == 'general'
+        || (channel == 'management' && isL1())
+        || (channel in ['production', 'cinematography', 'editing', 'art_support'] && isL1ToL3());
+    }
+
+    function canAccessTaskVisibility(vis) {
+      return (vis == 'l1_only' && isL1())
+        || (vis == 'l1_l2' && (isL1() || isL2()))
+        || (vis == 'l1_l3' && isL1ToL3())
+        || (vis == 'all_crew' && isSignedIn());
+    }
+
+    // =========================================================
+    // Validation Blueprints (Anti-Update-Gap Helpers)
+    // =========================================================
+    function isValidUserAccount(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'roleLevel', 'department', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'roleLevel', 'department', 'crewMemberId', 'roleCode', 'subLeadFlag', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && isValidRoleLevel(data.roleLevel)
+        && isValidDepartment(data.department)
+        && (!('crewMemberId' in data) || (data.crewMemberId is string && data.crewMemberId.size() <= 128))
+        && (!('roleCode' in data) || (data.roleCode is string && data.roleCode.size() <= 32))
+        && (!('subLeadFlag' in data) || data.subLeadFlag is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll(['projectId', 'ownerId', 'title', 'productionType', 'status', 'directorName', 'startDateIso', 'summary', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['projectId', 'ownerId', 'title', 'productionType', 'status', 'directorName', 'startDateIso', 'summary', 'createdAt', 'updatedAt'])
+        && isValidId(data.projectId)
+        && isValidId(data.ownerId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.productionType in ['feature', 'series', 'commercial', 'documentary', 'short_film', 'music_video', 'animation', 'telefilm', 'web_show', 'corporate', 'educational', 'stage_event']
+        && data.status in ['pre_production', 'shooting', 'post_production', 'wrapped']
+        && data.directorName is string && data.directorName.size() >= 1 && data.directorName.size() <= 120
+        && data.startDateIso is string && data.startDateIso.size() >= 8 && data.startDateIso.size() <= 32
+        && data.summary is string && data.summary.size() <= 600
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCrewMember(data) {
+      return data.keys().hasAll(['memberId', 'ownerId', 'projectId', 'name', 'jobTitle', 'roleLevel', 'department', 'status', 'tasksCompleted', 'onTimeRate', 'stagesLogged', 'avgRsvpMinutes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['memberId', 'ownerId', 'projectId', 'name', 'jobTitle', 'roleLevel', 'department', 'status', 'tasksCompleted', 'onTimeRate', 'stagesLogged', 'avgRsvpMinutes', 'assignedUid', 'roleCode', 'subLeadFlag', 'createdAt', 'updatedAt'])
+        && isValidId(data.memberId)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.jobTitle is string && data.jobTitle.size() >= 1 && data.jobTitle.size() <= 120
+        && isValidRoleLevel(data.roleLevel)
+        && isValidDepartment(data.department)
+        && data.status in ['on_set', 'active', 'off_duty']
+        && data.tasksCompleted is int && data.tasksCompleted >= 0 && data.tasksCompleted <= 10000
+        && data.onTimeRate is int && data.onTimeRate >= 0 && data.onTimeRate <= 100
+        && data.stagesLogged is int && data.stagesLogged >= 0 && data.stagesLogged <= 50000
+        && data.avgRsvpMinutes is int && data.avgRsvpMinutes >= 0 && data.avgRsvpMinutes <= 1440
+        && (!('assignedUid' in data) || (data.assignedUid is string && data.assignedUid.size() <= 128))
+        && (!('roleCode' in data) || (data.roleCode is string && data.roleCode.size() <= 32))
+        && (!('subLeadFlag' in data) || data.subLeadFlag is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCrewPrivate(data) {
+      return data.keys().hasAll(['memberId', 'ownerId', 'email', 'phone', 'dailyRateToman', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['memberId', 'ownerId', 'projectId', 'assignedUid', 'email', 'phone', 'emergencyContact', 'dailyRateToman', 'createdAt', 'updatedAt'])
+        && isValidId(data.memberId)
+        && isValidId(data.ownerId)
+        && (!('projectId' in data) || isValidId(data.projectId))
+        && (!('assignedUid' in data) || (data.assignedUid is string && data.assignedUid.size() <= 128))
+        && data.email is string && data.email.size() <= 160
+        && data.phone is string && data.phone.size() <= 40
+        && (!('emergencyContact' in data) || (data.emergencyContact is string && data.emergencyContact.size() <= 160))
+        && data.dailyRateToman is int && data.dailyRateToman >= 0 && data.dailyRateToman <= 500000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidScheduleScene(data) {
+      return data.keys().hasAll(['sceneId', 'ownerId', 'projectId', 'sceneNumber', 'title', 'intExt', 'dayNight', 'eighths', 'shootDay', 'shootDateIso', 'phase', 'location', 'department', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['sceneId', 'ownerId', 'projectId', 'sceneNumber', 'title', 'intExt', 'dayNight', 'eighths', 'shootDay', 'shootDateIso', 'phase', 'location', 'department', 'status', 'conflictNote', 'episodeNumber', 'shootingBlock', 'locationId', 'estimatedWrapTime', 'setupMinutes', 'extrasNeededCount', 'locked', 'revisionColor', 'createdAt', 'updatedAt'])
+        && isValidId(data.sceneId)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.sceneNumber is string && data.sceneNumber.size() >= 1 && data.sceneNumber.size() <= 24
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.intExt in ['INT', 'EXT', 'INT_EXT']
+        && data.dayNight in ['DAY', 'NIGHT', 'DAWN', 'DUSK']
+        && data.eighths is int && data.eighths >= 1 && data.eighths <= 160
+        && data.shootDay is int && data.shootDay >= 1 && data.shootDay <= 365
+        && data.shootDateIso is string && data.shootDateIso.size() >= 8 && data.shootDateIso.size() <= 32
+        && isValidPhase(data.phase)
+        && data.location is string && data.location.size() >= 1 && data.location.size() <= 160
+        && isValidDepartment(data.department)
+        && data.status in ['scheduled', 'in_progress', 'wrapped', 'delayed']
+        && (!('conflictNote' in data) || (data.conflictNote is string && data.conflictNote.size() <= 300))
+        && (!('episodeNumber' in data) || (data.episodeNumber is string && data.episodeNumber.size() <= 24))
+        && (!('shootingBlock' in data) || (data.shootingBlock is string && data.shootingBlock.size() <= 32))
+        && (!('locationId' in data) || (data.locationId is string && data.locationId.size() <= 128))
+        && (!('estimatedWrapTime' in data) || (data.estimatedWrapTime is string && data.estimatedWrapTime.size() <= 16))
+        && (!('setupMinutes' in data) || (data.setupMinutes is int && data.setupMinutes >= 5 && data.setupMinutes <= 480))
+        && (!('extrasNeededCount' in data) || (data.extrasNeededCount is int && data.extrasNeededCount >= 0 && data.extrasNeededCount <= 500))
+        && (!('locked' in data) || data.locked is bool)
+        && (!('revisionColor' in data) || data.revisionColor in ['white', 'blue', 'pink', 'yellow', 'green', 'goldenrod'])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCallSheet(data) {
+      return data.keys().hasAll(['callSheetId', 'ownerId', 'projectId', 'shootDay', 'dateIso', 'title', 'location', 'weatherSummary', 'sunrise', 'sunset', 'generalCallTime', 'deptCallTimes', 'sceneIds', 'safetyNotes', 'published', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['callSheetId', 'ownerId', 'projectId', 'shootDay', 'dateIso', 'title', 'location', 'locationAddress', 'locationMapUrl', 'locationId', 'nearestHospital', 'parkingNotes', 'weatherSummary', 'sunrise', 'sunset', 'generalCallTime', 'deptCallTimes', 'sceneIds', 'safetyNotes', 'published', 'createdAt', 'updatedAt'])
+        && isValidId(data.callSheetId)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.shootDay is int && data.shootDay >= 1 && data.shootDay <= 365
+        && data.dateIso is string && data.dateIso.size() >= 8 && data.dateIso.size() <= 32
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.location is string && data.location.size() >= 1 && data.location.size() <= 160
+        && (!('locationAddress' in data) || (data.locationAddress is string && data.locationAddress.size() <= 240))
+        && (!('locationMapUrl' in data) || (data.locationMapUrl is string && data.locationMapUrl.size() <= 500))
+        && (!('locationId' in data) || (data.locationId is string && data.locationId.size() <= 128))
+        && (!('nearestHospital' in data) || (data.nearestHospital is string && data.nearestHospital.size() <= 200))
+        && (!('parkingNotes' in data) || (data.parkingNotes is string && data.parkingNotes.size() <= 300))
+        && data.weatherSummary is string && data.weatherSummary.size() <= 120
+        && data.sunrise is string && data.sunrise.size() <= 16
+        && data.sunset is string && data.sunset.size() <= 16
+        && data.generalCallTime is string && data.generalCallTime.size() <= 16
+        && data.deptCallTimes is map
+        && data.sceneIds is list && data.sceneIds.size() <= 30 && (data.sceneIds.size() == 0 || data.sceneIds[0] is string)
+        && data.safetyNotes is string && data.safetyNotes.size() <= 600
+        && data.published is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRsvp(data) {
+      return data.keys().hasAll(['memberId', 'callSheetId', 'ownerId', 'projectId', 'crewName', 'roleLevel', 'department', 'confirmed', 'updatedAt'])
+        && data.keys().hasOnly(['memberId', 'callSheetId', 'ownerId', 'projectId', 'crewName', 'roleLevel', 'department', 'confirmed', 'confirmedByUid', 'note', 'updatedAt'])
+        && isValidId(data.memberId)
+        && isValidId(data.callSheetId)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.crewName is string && data.crewName.size() >= 1 && data.crewName.size() <= 120
+        && isValidRoleLevel(data.roleLevel)
+        && isValidDepartment(data.department)
+        && data.confirmed is bool
+        && (!('confirmedByUid' in data) || (data.confirmedByUid is string && data.confirmedByUid.size() <= 128))
+        && (!('note' in data) || (data.note is string && data.note.size() <= 240))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDailyReport(data) {
+      return data.keys().hasAll(['reportId', 'ownerId', 'projectId', 'shootDay', 'dateIso', 'plannedEighths', 'shotEighths', 'plannedSetups', 'completedSetups', 'wrapTime', 'delayMinutes', 'sceneNotes', 'authorName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['reportId', 'ownerId', 'projectId', 'shootDay', 'dateIso', 'plannedEighths', 'shotEighths', 'plannedSetups', 'completedSetups', 'wrapTime', 'delayMinutes', 'delayReason', 'sceneNotes', 'cameraRollsSummary', 'soundRollsSummary', 'mealPenalties', 'safetyLog', 'authorName', 'createdAt', 'updatedAt'])
+        && isValidId(data.reportId)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.shootDay is int && data.shootDay >= 1 && data.shootDay <= 365
+        && data.dateIso is string && data.dateIso.size() >= 8 && data.dateIso.size() <= 32
+        && data.plannedEighths is int && data.plannedEighths >= 0 && data.plannedEighths <= 200
+        && data.shotEighths is int && data.shotEighths >= 0 && data.shotEighths <= 200
+        && data.plannedSetups is int && data.plannedSetups >= 0 && data.plannedSetups <= 200
+        && data.completedSetups is int && data.completedSetups >= 0 && data.completedSetups <= 200
+        && data.wrapTime is string && data.wrapTime.size() <= 16
+        && data.delayMinutes is int && data.delayMinutes >= 0 && data.delayMinutes <= 1440
+        && (!('delayReason' in data) || (data.delayReason is string && data.delayReason.size() <= 300))
+        && data.sceneNotes is string && data.sceneNotes.size() <= 1000
+        && (!('cameraRollsSummary' in data) || (data.cameraRollsSummary is string && data.cameraRollsSummary.size() <= 240))
+        && (!('soundRollsSummary' in data) || (data.soundRollsSummary is string && data.soundRollsSummary.size() <= 240))
+        && (!('mealPenalties' in data) || (data.mealPenalties is int && data.mealPenalties >= 0 && data.mealPenalties <= 200))
+        && (!('safetyLog' in data) || (data.safetyLog is string && data.safetyLog.size() <= 400))
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTask(data) {
+      return data.keys().hasAll(['taskId', 'ownerId', 'projectId', 'visibility', 'title', 'description', 'phase', 'department', 'assigneeMemberId', 'assigneeName', 'priority', 'status', 'dueDateIso', 'stages', 'progressPercent', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['taskId', 'ownerId', 'projectId', 'visibility', 'title', 'description', 'phase', 'department', 'sceneId', 'sceneNumber', 'shootDay', 'startDateIso', 'dependsOnTaskIds', 'milestoneTag', 'assigneeMemberId', 'assigneeName', 'assigneeUid', 'priority', 'status', 'dueDateIso', 'stages', 'progressPercent', 'createdByUid', 'createdAt', 'updatedAt'])
+        && isValidId(data.taskId)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.visibility in ['l1_only', 'l1_l2', 'l1_l3', 'all_crew']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.description is string && data.description.size() <= 800
+        && isValidPhase(data.phase)
+        && isValidDepartment(data.department)
+        && (!('sceneId' in data) || (data.sceneId is string && data.sceneId.size() <= 128))
+        && (!('sceneNumber' in data) || (data.sceneNumber is string && data.sceneNumber.size() <= 24))
+        && (!('shootDay' in data) || (data.shootDay is int && data.shootDay >= 0 && data.shootDay <= 365))
+        && (!('startDateIso' in data) || (data.startDateIso is string && data.startDateIso.size() <= 32))
+        && (!('dependsOnTaskIds' in data) || (data.dependsOnTaskIds is list && data.dependsOnTaskIds.size() <= 10 && (data.dependsOnTaskIds.size() == 0 || data.dependsOnTaskIds[0] is string)))
+        && (!('milestoneTag' in data) || (data.milestoneTag is string && data.milestoneTag.size() <= 64))
+        && data.assigneeMemberId is string && data.assigneeMemberId.size() <= 128
+        && data.assigneeName is string && data.assigneeName.size() >= 1 && data.assigneeName.size() <= 120
+        && (!('assigneeUid' in data) || (data.assigneeUid is string && data.assigneeUid.size() <= 128))
+        && data.priority in ['critical', 'high', 'medium', 'low']
+        && data.status in ['queued', 'in_progress', 'pending_review', 'revision', 'approved']
+        && data.dueDateIso is string && data.dueDateIso.size() >= 8 && data.dueDateIso.size() <= 32
+        && data.stages is list && data.stages.size() <= 12 && (data.stages.size() == 0 || data.stages[0] is map)
+        && data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBudgetItem(data) {
+      return data.keys().hasAll(['itemId', 'ownerId', 'projectId', 'accountCode', 'category', 'department', 'title', 'plannedToman', 'actualToman', 'hotCostToman', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['itemId', 'ownerId', 'projectId', 'accountCode', 'category', 'department', 'title', 'plannedToman', 'actualToman', 'hotCostToman', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(data.itemId)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.accountCode is string && data.accountCode.size() >= 1 && data.accountCode.size() <= 24
+        && data.category in ['ATL', 'BTL', 'POST', 'CONTINGENCY']
+        && isValidDepartment(data.department)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.plannedToman is int && data.plannedToman >= 0 && data.plannedToman <= 900000000000
+        && data.actualToman is int && data.actualToman >= 0 && data.actualToman <= 900000000000
+        && data.hotCostToman is int && data.hotCostToman >= 0 && data.hotCostToman <= 900000000000
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 400))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDocument(data) {
+      return data.keys().hasAll(['docId', 'ownerId', 'projectId', 'visibility', 'title', 'category', 'department', 'version', 'summary', 'uploadedByName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['docId', 'ownerId', 'projectId', 'visibility', 'title', 'category', 'department', 'version', 'revisionColor', 'summary', 'attachmentUrl', 'localMediaId', 'fileName', 'mimeType', 'uploadedByName', 'createdAt', 'updatedAt'])
+        && isValidId(data.docId)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.visibility == 'l1_l3'
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.category in ['script', 'shotlist', 'storyboard', 'dailies', 'logistics', 'editing']
+        && isValidDepartment(data.department)
+        && data.version is string && data.version.size() >= 1 && data.version.size() <= 32
+        && (!('revisionColor' in data) || data.revisionColor in ['white', 'blue', 'pink', 'yellow', 'green', 'goldenrod'])
+        && data.summary is string && data.summary.size() <= 600
+        && (!('attachmentUrl' in data) || (data.attachmentUrl is string && data.attachmentUrl.size() <= 500))
+        && (!('localMediaId' in data) || (data.localMediaId is string && data.localMediaId.size() <= 128))
+        && (!('fileName' in data) || (data.fileName is string && data.fileName.size() <= 180))
+        && (!('mimeType' in data) || (data.mimeType is string && data.mimeType.size() <= 120))
+        && data.uploadedByName is string && data.uploadedByName.size() >= 1 && data.uploadedByName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll(['messageId', 'ownerId', 'projectId', 'channel', 'senderUid', 'senderName', 'senderRole', 'body', 'createdAt'])
+        && data.keys().hasOnly(['messageId', 'ownerId', 'projectId', 'channel', 'senderUid', 'senderName', 'senderRole', 'body', 'linkedTaskTitle', 'pinned', 'attachmentLabel', 'attachmentUrl', 'attachmentLocalMediaId', 'attachmentKind', 'createdAt'])
+        && isValidId(data.messageId)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.channel in ['general', 'management', 'production', 'cinematography', 'editing', 'art_support']
+        && isValidId(data.senderUid)
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 120
+        && isValidRoleLevel(data.senderRole)
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 1000
+        && (!('linkedTaskTitle' in data) || (data.linkedTaskTitle is string && data.linkedTaskTitle.size() <= 180))
+        && (!('pinned' in data) || data.pinned is bool)
+        && (!('attachmentLabel' in data) || (data.attachmentLabel is string && data.attachmentLabel.size() <= 160))
+        && (!('attachmentUrl' in data) || (data.attachmentUrl is string && data.attachmentUrl.size() <= 500))
+        && (!('attachmentLocalMediaId' in data) || (data.attachmentLocalMediaId is string && data.attachmentLocalMediaId.size() <= 128))
+        && (!('attachmentKind' in data) || data.attachmentKind in ['image', 'pdf', 'location', 'link'])
+        && data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['notifId', 'ownerId', 'projectId', 'targetScope', 'targetDepartment', 'title', 'body', 'kind', 'severity', 'readByUids', 'createdByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['notifId', 'ownerId', 'projectId', 'targetScope', 'targetDepartment', 'title', 'body', 'kind', 'severity', 'readByUids', 'createdByUid', 'createdAt', 'updatedAt'])
+        && isValidId(data.notifId)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.targetScope in ['all', 'L1', 'L2', 'L3', 'L4']
+        && data.targetDepartment in ['all', 'management', 'production', 'cinematography', 'editing', 'art_support', 'crew']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 500
+        && data.kind in ['callsheet', 'task', 'bottleneck', 'budget', 'automation']
+        && data.severity in ['info', 'warning', 'critical']
+        && data.readByUids is list && data.readByUids.size() <= 60 && (data.readByUids.size() == 0 || data.readByUids[0] is string)
+        && isValidId(data.createdByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAutomationRule(data) {
+      return data.keys().hasAll(['ruleId', 'ownerId', 'projectId', 'visibility', 'name', 'triggerEvent', 'sourceDepartment', 'targetDepartment', 'actionSummary', 'enabled', 'runsCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ruleId', 'ownerId', 'projectId', 'visibility', 'name', 'triggerEvent', 'sourceDepartment', 'targetDepartment', 'actionSummary', 'enabled', 'runsCount', 'createdAt', 'updatedAt'])
+        && isValidId(data.ruleId)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.visibility == 'l1_l2'
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.triggerEvent in ['scene_wrapped', 'task_completed', 'budget_overrun', 'callsheet_published']
+        && isValidDepartment(data.sourceDepartment)
+        && isValidDepartment(data.targetDepartment)
+        && data.actionSummary is string && data.actionSummary.size() >= 1 && data.actionSummary.size() <= 240
+        && data.enabled is bool
+        && data.runsCount is int && data.runsCount >= 0 && data.runsCount <= 100000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStoryboardShot(data) {
+      return data.keys().hasAll(['shotId', 'ownerId', 'projectId', 'sceneId', 'sceneNumber', 'shotNumber', 'orderIndex', 'title', 'setId', 'lightingMood', 'shotSize', 'cameraAngle', 'cameraMovement', 'cameraBodyId', 'lensBrandId', 'focalLengthMm', 'tStop', 'focusDistanceM', 'aspectRatio', 'durationSec', 'actors', 'actionNotes', 'dialogue', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['shotId', 'ownerId', 'projectId', 'sceneId', 'sceneNumber', 'shotNumber', 'orderIndex', 'title', 'setId', 'lightingMood', 'shotSize', 'cameraAngle', 'cameraMovement', 'cameraBodyId', 'lensBrandId', 'focalLengthMm', 'tStop', 'focusDistanceM', 'aspectRatio', 'durationSec', 'actors', 'actionNotes', 'dialogue', 'directorNotes', 'previz3dState', 'createdAt', 'updatedAt'])
+        && isValidId(data.shotId)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && isValidId(data.sceneId)
+        && data.sceneNumber is string && data.sceneNumber.size() >= 1 && data.sceneNumber.size() <= 24
+        && data.shotNumber is string && data.shotNumber.size() >= 1 && data.shotNumber.size() <= 24
+        && data.orderIndex is int && data.orderIndex >= 0 && data.orderIndex <= 500
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.setId is string && data.setId.size() >= 1 && data.setId.size() <= 64
+        && data.lightingMood is string && data.lightingMood.size() >= 1 && data.lightingMood.size() <= 64
+        && data.shotSize in ['EWS', 'WS', 'FS', 'MS', 'MCU', 'CU', 'ECU', 'OTS', 'POV']
+        && data.cameraAngle in ['eye_level', 'low_angle', 'high_angle', 'dutch', 'overhead']
+        && data.cameraMovement is string && data.cameraMovement.size() <= 80
+        && data.cameraBodyId is string && data.cameraBodyId.size() >= 1 && data.cameraBodyId.size() <= 64
+        && data.lensBrandId is string && data.lensBrandId.size() >= 1 && data.lensBrandId.size() <= 64
+        && data.focalLengthMm is int && data.focalLengthMm >= 12 && data.focalLengthMm <= 300
+        && data.tStop is number && data.tStop >= 0.95 && data.tStop <= 22.0
+        && data.focusDistanceM is number && data.focusDistanceM >= 0.5 && data.focusDistanceM <= 50.0
+        && data.aspectRatio in ['2.39:1', '1.85:1', '16:9', '4:3']
+        && data.durationSec is int && data.durationSec >= 1 && data.durationSec <= 600
+        && data.actors is list && data.actors.size() <= 12 && (data.actors.size() == 0 || data.actors[0] is map)
+        && data.actionNotes is string && data.actionNotes.size() <= 800
+        && data.dialogue is string && data.dialogue.size() <= 500
+        && (!('directorNotes' in data) || (data.directorNotes is string && data.directorNotes.size() <= 500))
+        && (!('previz3dState' in data) || data.previz3dState is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidScriptBreakdown(data) {
+      return data.keys().hasAll(['breakdownId', 'ownerId', 'projectId', 'visibility', 'sceneId', 'sceneNumber', 'sceneTitle', 'scriptText', 'elements', 'version', 'updatedByName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['breakdownId', 'ownerId', 'projectId', 'visibility', 'sceneId', 'sceneNumber', 'sceneTitle', 'scriptText', 'elements', 'linedCoverage', 'version', 'updatedByName', 'createdAt', 'updatedAt'])
+        && isValidId(data.breakdownId)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.visibility == 'l1_l3'
+        && isValidId(data.sceneId)
+        && data.sceneNumber is string && data.sceneNumber.size() >= 1 && data.sceneNumber.size() <= 24
+        && data.sceneTitle is string && data.sceneTitle.size() >= 1 && data.sceneTitle.size() <= 220
+        && data.scriptText is string && data.scriptText.size() <= 8000
+        && data.elements is list && data.elements.size() <= 60 && (data.elements.size() == 0 || data.elements[0] is map)
+        && (!('linedCoverage' in data) || (data.linedCoverage is list && data.linedCoverage.size() <= 40 && (data.linedCoverage.size() == 0 || data.linedCoverage[0] is map)))
+        && data.version is string && data.version.size() >= 1 && data.version.size() <= 40
+        && data.updatedByName is string && data.updatedByName.size() >= 1 && data.updatedByName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidContinuityTake(data) {
+      return data.keys().hasAll(['takeId', 'ownerId', 'projectId', 'shootDay', 'sceneId', 'sceneNumber', 'shotNumber', 'takeNumber', 'isCircleTake', 'cameraRoll', 'soundRoll', 'lensSpec', 'durationSec', 'eyeline', 'continuityNotes', 'status', 'loggedByName', 'syncedToDpr', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['takeId', 'ownerId', 'projectId', 'shootDay', 'sceneId', 'sceneNumber', 'shotNumber', 'takeNumber', 'isCircleTake', 'cameraRoll', 'soundRoll', 'lensSpec', 'durationSec', 'eyeline', 'continuityNotes', 'status', 'loggedByName', 'syncedToDpr', 'referencePhotoUrl', 'referencePhotoLocalId', 'createdAt', 'updatedAt'])
+        && isValidId(data.takeId)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.shootDay is int && data.shootDay >= 1 && data.shootDay <= 365
+        && data.sceneId is string && data.sceneId.size() >= 1 && data.sceneId.size() <= 128
+        && data.sceneNumber is string && data.sceneNumber.size() >= 1 && data.sceneNumber.size() <= 24
+        && data.shotNumber is string && data.shotNumber.size() >= 1 && data.shotNumber.size() <= 24
+        && data.takeNumber is int && data.takeNumber >= 1 && data.takeNumber <= 99
+        && data.isCircleTake is bool
+        && data.cameraRoll is string && data.cameraRoll.size() >= 1 && data.cameraRoll.size() <= 32
+        && data.soundRoll is string && data.soundRoll.size() >= 1 && data.soundRoll.size() <= 32
+        && data.lensSpec is string && data.lensSpec.size() <= 120
+        && data.durationSec is int && data.durationSec >= 1 && data.durationSec <= 1800
+        && data.eyeline is string && data.eyeline.size() <= 200
+        && data.continuityNotes is string && data.continuityNotes.size() <= 600
+        && data.status in ['good', 'ng', 'false_start', 'hold']
+        && data.loggedByName is string && data.loggedByName.size() >= 1 && data.loggedByName.size() <= 120
+        && data.syncedToDpr is bool
+        && (!('referencePhotoUrl' in data) || (data.referencePhotoUrl is string && data.referencePhotoUrl.size() <= 500))
+        && (!('referencePhotoLocalId' in data) || (data.referencePhotoLocalId is string && data.referencePhotoLocalId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDailiesReview(data) {
+      return data.keys().hasAll(['reviewId', 'ownerId', 'projectId', 'visibility', 'title', 'sceneNumber', 'version', 'durationSec', 'status', 'thumbnailSetId', 'uploaderName', 'comments', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['reviewId', 'ownerId', 'projectId', 'visibility', 'title', 'sceneNumber', 'version', 'durationSec', 'fps', 'videoUrl', 'localVideoId', 'status', 'circleTakeRef', 'thumbnailSetId', 'uploaderName', 'comments', 'createdAt', 'updatedAt'])
+        && isValidId(data.reviewId)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.visibility == 'l1_l3'
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.sceneNumber is string && data.sceneNumber.size() >= 1 && data.sceneNumber.size() <= 24
+        && data.version is string && data.version.size() >= 1 && data.version.size() <= 40
+        && data.durationSec is int && data.durationSec >= 1 && data.durationSec <= 7200
+        && (!('fps' in data) || data.fps in [24, 25, 30])
+        && (!('videoUrl' in data) || (data.videoUrl is string && data.videoUrl.size() <= 500))
+        && (!('localVideoId' in data) || (data.localVideoId is string && data.localVideoId.size() <= 128))
+        && data.status in ['pending_review', 'revision', 'approved']
+        && (!('circleTakeRef' in data) || (data.circleTakeRef is string && data.circleTakeRef.size() <= 64))
+        && data.thumbnailSetId is string && data.thumbnailSetId.size() >= 1 && data.thumbnailSetId.size() <= 64
+        && data.uploaderName is string && data.uploaderName.size() >= 1 && data.uploaderName.size() <= 120
+        && data.comments is list && data.comments.size() <= 100 && (data.comments.size() == 0 || data.comments[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLocation(data) {
+      return data.keys().hasAll(['locationId', 'ownerId', 'projectId', 'name', 'address', 'permitStatus', 'dailyFeeToman', 'powerSpecs', 'parkingNotes', 'soundNotes', 'contactName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['locationId', 'ownerId', 'projectId', 'name', 'address', 'mapUrl', 'permitStatus', 'dailyFeeToman', 'powerSpecs', 'parkingNotes', 'soundNotes', 'contactName', 'contactPhone', 'photoUrl', 'localPhotoId', 'createdAt', 'updatedAt'])
+        && isValidId(data.locationId)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.address is string && data.address.size() >= 1 && data.address.size() <= 240
+        && (!('mapUrl' in data) || (data.mapUrl is string && data.mapUrl.size() <= 500))
+        && data.permitStatus in ['approved', 'pending', 'expired']
+        && data.dailyFeeToman is int && data.dailyFeeToman >= 0 && data.dailyFeeToman <= 900000000000
+        && data.powerSpecs is string && data.powerSpecs.size() <= 300
+        && data.parkingNotes is string && data.parkingNotes.size() <= 300
+        && data.soundNotes is string && data.soundNotes.size() <= 300
+        && data.contactName is string && data.contactName.size() >= 1 && data.contactName.size() <= 120
+        && (!('contactPhone' in data) || (data.contactPhone is string && data.contactPhone.size() <= 40))
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500))
+        && (!('localPhotoId' in data) || (data.localPhotoId is string && data.localPhotoId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEquipmentItem(data) {
+      return data.keys().hasAll(['equipmentId', 'ownerId', 'projectId', 'visibility', 'name', 'category', 'vendorName', 'serialNumber', 'quantity', 'dailyRateToman', 'status', 'assignedShootDays', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['equipmentId', 'ownerId', 'projectId', 'visibility', 'name', 'category', 'vendorName', 'serialNumber', 'quantity', 'dailyRateToman', 'status', 'assignedShootDays', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(data.equipmentId)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.visibility == 'l1_l3'
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 180
+        && data.category in ['camera', 'lens', 'lighting', 'grip', 'sound', 'power']
+        && data.vendorName is string && data.vendorName.size() <= 120
+        && data.serialNumber is string && data.serialNumber.size() <= 64
+        && data.quantity is int && data.quantity >= 1 && data.quantity <= 500
+        && data.dailyRateToman is int && data.dailyRateToman >= 0 && data.dailyRateToman <= 900000000000
+        && data.status in ['reserved', 'checked_out', 'returned', 'damaged']
+        && data.assignedShootDays is list && data.assignedShootDays.size() <= 120 && (data.assignedShootDays.size() == 0 || data.assignedShootDays[0] is int)
+        && data.notes is string && data.notes.size() <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTimecard(data) {
+      return data.keys().hasAll(['timecardId', 'ownerId', 'projectId', 'visibility', 'memberId', 'crewName', 'department', 'shootDay', 'dateIso', 'callIn', 'mealOut', 'mealIn', 'wrapOut', 'regularHours', 'overtimeHours', 'mealPenaltyCount', 'status', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['timecardId', 'ownerId', 'projectId', 'visibility', 'memberId', 'crewName', 'department', 'shootDay', 'dateIso', 'callIn', 'mealOut', 'mealIn', 'wrapOut', 'regularHours', 'overtimeHours', 'mealPenaltyCount', 'status', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(data.timecardId)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.visibility == 'l1_l3'
+        && data.memberId is string && data.memberId.size() >= 1 && data.memberId.size() <= 128
+        && data.crewName is string && data.crewName.size() >= 1 && data.crewName.size() <= 120
+        && isValidDepartment(data.department)
+        && data.shootDay is int && data.shootDay >= 1 && data.shootDay <= 365
+        && data.dateIso is string && data.dateIso.size() >= 8 && data.dateIso.size() <= 32
+        && data.callIn is string && data.callIn.size() <= 16
+        && data.mealOut is string && data.mealOut.size() <= 16
+        && data.mealIn is string && data.mealIn.size() <= 16
+        && data.wrapOut is string && data.wrapOut.size() <= 16
+        && data.regularHours is number && data.regularHours >= 0 && data.regularHours <= 24
+        && data.overtimeHours is number && data.overtimeHours >= 0 && data.overtimeHours <= 24
+        && data.mealPenaltyCount is int && data.mealPenaltyCount >= 0 && data.mealPenaltyCount <= 12
+        && data.status in ['draft', 'submitted', 'approved']
+        && data.notes is string && data.notes.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPurchaseOrder(data) {
+      return data.keys().hasAll(['poId', 'ownerId', 'projectId', 'budgetItemId', 'accountCode', 'vendorName', 'description', 'amountToman', 'dateIso', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['poId', 'ownerId', 'projectId', 'budgetItemId', 'accountCode', 'vendorName', 'description', 'amountToman', 'dateIso', 'status', 'receiptUrl', 'receiptLocalMediaId', 'createdAt', 'updatedAt'])
+        && isValidId(data.poId)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.budgetItemId is string && data.budgetItemId.size() >= 1 && data.budgetItemId.size() <= 128
+        && data.accountCode is string && data.accountCode.size() >= 1 && data.accountCode.size() <= 24
+        && data.vendorName is string && data.vendorName.size() >= 1 && data.vendorName.size() <= 120
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 300
+        && data.amountToman is int && data.amountToman >= 0 && data.amountToman <= 900000000000
+        && data.dateIso is string && data.dateIso.size() >= 8 && data.dateIso.size() <= 32
+        && data.status in ['pending', 'approved', 'paid']
+        && (!('receiptUrl' in data) || (data.receiptUrl is string && data.receiptUrl.size() <= 500))
+        && (!('receiptLocalMediaId' in data) || (data.receiptLocalMediaId is string && data.receiptLocalMediaId.size() <= 128))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExtraPerson(data) {
+      return data.keys().hasAll(['extraId', 'ownerId', 'projectId', 'visibility', 'fullName', 'nationalIdMasked', 'phone', 'gender', 'ageGroup', 'clothingSize', 'shoeSize', 'assignedScenes', 'shootDay', 'callTime', 'status', 'voucherSigned', 'dailyFeeToman', 'wardrobeNote', 'makeupNote', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['extraId', 'ownerId', 'projectId', 'visibility', 'fullName', 'nationalIdMasked', 'phone', 'gender', 'ageGroup', 'clothingSize', 'shoeSize', 'assignedScenes', 'shootDay', 'callTime', 'status', 'voucherSigned', 'dailyFeeToman', 'wardrobeNote', 'makeupNote', 'createdAt', 'updatedAt'])
+        && isValidId(data.extraId)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.visibility == 'l1_l3'
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+        && data.nationalIdMasked is string && data.nationalIdMasked.size() <= 32
+        && data.phone is string && data.phone.size() <= 32
+        && data.gender in ['male', 'female']
+        && data.ageGroup in ['child', 'young', 'adult', 'senior']
+        && data.clothingSize is string && data.clothingSize.size() <= 16
+        && data.shoeSize is string && data.shoeSize.size() <= 16
+        && data.assignedScenes is list && data.assignedScenes.size() <= 20 && (data.assignedScenes.size() == 0 || data.assignedScenes[0] is string)
+        && data.shootDay is int && data.shootDay >= 1 && data.shootDay <= 365
+        && data.callTime is string && data.callTime.size() <= 16
+        && data.status in ['waiting', 'makeup', 'wardrobe', 'on_set', 'settled']
+        && data.voucherSigned is bool
+        && data.dailyFeeToman is int && data.dailyFeeToman >= 0 && data.dailyFeeToman <= 50000000
+        && data.wardrobeNote is string && data.wardrobeNote.size() <= 300
+        && data.makeupNote is string && data.makeupNote.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLookbookAsset(data) {
+      return data.keys().hasAll(['assetId', 'ownerId', 'projectId', 'kind', 'title', 'sceneNumbers', 'swatches', 'materialFinish', 'lightingTempK', 'revisionColor', 'locked', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['assetId', 'ownerId', 'projectId', 'kind', 'title', 'sceneNumbers', 'characterName', 'swatches', 'materialFinish', 'lightingTempK', 'revisionColor', 'locked', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(data.assetId)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.kind in ['color_palette', 'wardrobe_lock', 'set_material', 'makeup_test']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.sceneNumbers is list && data.sceneNumbers.size() <= 30 && (data.sceneNumbers.size() == 0 || data.sceneNumbers[0] is string)
+        && (!('characterName' in data) || (data.characterName is string && data.characterName.size() <= 120))
+        && data.swatches is list && data.swatches.size() <= 10 && (data.swatches.size() == 0 || data.swatches[0] is string)
+        && data.materialFinish is string && data.materialFinish.size() <= 240
+        && data.lightingTempK is int && data.lightingTempK >= 1800 && data.lightingTempK <= 12000
+        && data.revisionColor in ['white', 'blue', 'pink', 'yellow', 'green', 'goldenrod']
+        && data.locked is bool
+        && data.notes is string && data.notes.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDepartmentPackage(data) {
+      return data.keys().hasAll(['packageId', 'ownerId', 'projectId', 'visibility', 'department', 'title', 'vendorName', 'itemsSummary', 'billingUnit', 'unitCostToman', 'quantityDays', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['packageId', 'ownerId', 'projectId', 'visibility', 'department', 'title', 'vendorName', 'itemsSummary', 'billingUnit', 'unitCostToman', 'quantityDays', 'status', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(data.packageId)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.visibility == 'l1_l3'
+        && isValidDepartment(data.department)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.vendorName is string && data.vendorName.size() >= 1 && data.vendorName.size() <= 120
+        && data.itemsSummary is string && data.itemsSummary.size() <= 500
+        && data.billingUnit in ['daily', 'weekly', 'flat']
+        && data.unitCostToman is int && data.unitCostToman >= 0 && data.unitCostToman <= 900000000000
+        && data.quantityDays is int && data.quantityDays >= 1 && data.quantityDays <= 365
+        && data.status in ['quoted', 'reserved', 'confirmed', 'on_set', 'returned']
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 400))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAvailabilityBlock(data) {
+      return data.keys().hasAll(['blockId', 'ownerId', 'projectId', 'entityType', 'entityName', 'startDateIso', 'endDateIso', 'shootDaysAffected', 'kind', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['blockId', 'ownerId', 'projectId', 'entityType', 'entityName', 'startDateIso', 'endDateIso', 'shootDaysAffected', 'kind', 'permitRef', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(data.blockId)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.entityType in ['cast', 'location', 'equipment']
+        && data.entityName is string && data.entityName.size() >= 1 && data.entityName.size() <= 140
+        && data.startDateIso is string && data.startDateIso.size() >= 8 && data.startDateIso.size() <= 32
+        && data.endDateIso is string && data.endDateIso.size() >= 8 && data.endDateIso.size() <= 32
+        && data.shootDaysAffected is list && data.shootDaysAffected.size() <= 60 && (data.shootDaysAffected.size() == 0 || data.shootDaysAffected[0] is int)
+        && data.kind in ['blackout', 'permit_pending', 'permit_approved', 'hold']
+        && (!('permitRef' in data) || (data.permitRef is string && data.permitRef.size() <= 64))
+        && data.notes is string && data.notes.size() <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVoiceWasteTask(data) {
+      return data.keys().hasAll(['wasteId', 'ownerId', 'projectId', 'title', 'department', 'sceneNumber', 'urgency', 'source', 'transcript', 'status', 'createdByUid', 'createdByName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['wasteId', 'ownerId', 'projectId', 'title', 'department', 'sceneNumber', 'urgency', 'source', 'transcript', 'status', 'assigneeName', 'approvedByName', 'linkedTaskId', 'createdByUid', 'createdByName', 'createdAt', 'updatedAt'])
+        && isValidId(data.wasteId)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && isValidDepartment(data.department)
+        && data.sceneNumber is string && data.sceneNumber.size() <= 24
+        && data.urgency in ['immediate', 'today', 'next_day']
+        && data.source in ['voice', 'text', 'quick_text']
+        && data.transcript is string && data.transcript.size() <= 800
+        && data.status in ['raw', 'suggested', 'approved', 'assigned', 'open', 'in_progress', 'resolved', 'done']
+        && (!('assigneeName' in data) || (data.assigneeName is string && data.assigneeName.size() <= 120))
+        && (!('approvedByName' in data) || (data.approvedByName is string && data.approvedByName.size() <= 120))
+        && (!('linkedTaskId' in data) || (data.linkedTaskId is string && data.linkedTaskId.size() <= 128))
+        && isValidId(data.createdByUid)
+        && data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPostStage(data) {
+      return data.keys().hasAll(['stageId', 'ownerId', 'projectId', 'visibility', 'orderIndex', 'title', 'track', 'status', 'progressPercent', 'ownerName', 'dueDateIso', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['stageId', 'ownerId', 'projectId', 'visibility', 'orderIndex', 'title', 'track', 'status', 'progressPercent', 'ownerName', 'dueDateIso', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(data.stageId)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.visibility == 'l1_l3'
+        && data.orderIndex is int && data.orderIndex >= 1 && data.orderIndex <= 20
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 180
+        && data.track in ['linear', 'parallel_color', 'parallel_sound']
+        && data.status in ['pending', 'in_progress', 'review', 'approved']
+        && data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 120
+        && data.dueDateIso is string && data.dueDateIso.size() >= 8 && data.dueDateIso.size() <= 32
+        && data.notes is string && data.notes.size() <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFestivalTarget(data) {
+      return data.keys().hasAll(['targetId', 'ownerId', 'projectId', 'visibility', 'name', 'country', 'tier', 'deadlineIso', 'status', 'feeToman', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['targetId', 'ownerId', 'projectId', 'visibility', 'name', 'country', 'tier', 'deadlineIso', 'status', 'feeToman', 'notes', 'createdAt', 'updatedAt'])
+        && isValidId(data.targetId)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.visibility == 'l1_l3'
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.country is string && data.country.size() >= 1 && data.country.size() <= 80
+        && data.tier in ['A-List', 'Regional', 'National']
+        && data.deadlineIso is string && data.deadlineIso.size() >= 8 && data.deadlineIso.size() <= 32
+        && data.status in ['research', 'epk_prep', 'submitted', 'selected']
+        && data.feeToman is int && data.feeToman >= 0 && data.feeToman <= 5000000000
+        && data.notes is string && data.notes.size() <= 400
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['logId', 'ownerId', 'projectId', 'actorUid', 'actorName', 'actorRole', 'action', 'entityType', 'entityId', 'summary', 'severity', 'createdAt'])
+        && data.keys().hasOnly(['logId', 'ownerId', 'projectId', 'actorUid', 'actorName', 'actorRole', 'action', 'entityType', 'entityId', 'summary', 'severity', 'createdAt'])
+        && isValidId(data.logId)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && isValidId(data.actorUid)
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120
+        && isValidRoleLevel(data.actorRole)
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 64
+        && data.entityType is string && data.entityType.size() >= 1 && data.entityType.size() <= 48
+        && data.entityId is string && data.entityId.size() >= 1 && data.entityId.size() <= 128
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 500
+        && data.severity in ['info', 'warning', 'critical']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidActorScriptNote(data) {
+      return data.keys().hasAll(['noteId', 'ownerId', 'projectId', 'sceneId', 'sceneNumber', 'characterName', 'actorName', 'shootDay', 'location', 'beforeEmotion', 'peakBeat', 'afterEmotion', 'continuityProp', 'wardrobeNote', 'keyLine', 'personalNote', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['noteId', 'ownerId', 'projectId', 'sceneId', 'sceneNumber', 'characterName', 'actorName', 'shootDay', 'location', 'beforeEmotion', 'peakBeat', 'afterEmotion', 'continuityProp', 'wardrobeNote', 'keyLine', 'personalNote', 'createdAt', 'updatedAt'])
+        && isValidId(data.noteId)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.sceneId is string && data.sceneId.size() >= 1 && data.sceneId.size() <= 128
+        && data.sceneNumber is string && data.sceneNumber.size() >= 1 && data.sceneNumber.size() <= 24
+        && data.characterName is string && data.characterName.size() >= 1 && data.characterName.size() <= 120
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120
+        && data.shootDay is int && data.shootDay >= 1 && data.shootDay <= 365
+        && data.location is string && data.location.size() <= 160
+        && data.beforeEmotion is string && data.beforeEmotion.size() <= 400
+        && data.peakBeat is string && data.peakBeat.size() <= 400
+        && data.afterEmotion is string && data.afterEmotion.size() <= 400
+        && data.continuityProp is string && data.continuityProp.size() <= 200
+        && data.wardrobeNote is string && data.wardrobeNote.size() <= 240
+        && data.keyLine is string && data.keyLine.size() <= 400
+        && data.personalNote is string && data.personalNote.size() <= 600
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDitBackupLog(data) {
+      return data.keys().hasAll(['backupId', 'ownerId', 'projectId', 'visibility', 'shootDay', 'sceneNumber', 'cardLabel', 'drivePrimary', 'driveBackup', 'driveOffsite', 'checksumAlgorithm', 'checksumHash', 'proxyFormat', 'verified321', 'notes', 'loggedByName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['backupId', 'ownerId', 'projectId', 'visibility', 'shootDay', 'sceneNumber', 'cardLabel', 'drivePrimary', 'driveBackup', 'driveOffsite', 'checksumAlgorithm', 'checksumHash', 'proxyFormat', 'verified321', 'notes', 'loggedByName', 'createdAt', 'updatedAt'])
+        && isValidId(data.backupId)
+        && isValidId(data.ownerId)
+        && isValidId(data.projectId)
+        && data.visibility == 'l1_l3'
+        && data.shootDay is int && data.shootDay >= 1 && data.shootDay <= 365
+        && data.sceneNumber is string && data.sceneNumber.size() <= 24
+        && data.cardLabel is string && data.cardLabel.size() >= 1 && data.cardLabel.size() <= 48
+        && data.drivePrimary is string && data.drivePrimary.size() >= 1 && data.drivePrimary.size() <= 160
+        && data.driveBackup is string && data.driveBackup.size() >= 1 && data.driveBackup.size() <= 160
+        && data.driveOffsite is string && data.driveOffsite.size() <= 160
+        && data.checksumAlgorithm in ['SHA-256', 'xxHash64']
+        && data.checksumHash is string && data.checksumHash.size() <= 128
+        && data.proxyFormat in ['ProRes422Proxy_1080p', 'H264_1080p']
+        && data.verified321 is bool
+        && data.notes is string && data.notes.size() <= 400
+        && data.loggedByName is string && data.loggedByName.size() >= 1 && data.loggedByName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================
+    // Collection Match Blocks
+    // =========================================================
+
+    match /users/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isL1());
+      allow list: if isSignedIn() && (isL1() || resource.data.uid == request.auth.uid);
+      allow create: if isVerified() && isValidId(uid) && isValidUserAccount(incoming())
+        && incoming().uid == uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isBootstrappedAdmin()
+          || (request.auth.uid == uid && incoming().roleLevel == 'L4' && incoming().department == 'crew')
+        );
+      allow update: if isVerified() && isValidId(uid) && isValidUserAccount(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isL1()
+          || (request.auth.uid == uid && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+        );
+      allow delete: if isL1() && isValidId(uid);
+    }
+
+    match /projects/{projectId} {
+      allow get: if isSignedIn() && isValidId(projectId) && (resource == null || isValidId(existing().projectId));
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || resource.data.projectId is string);
+      allow create: if isVerified() && isValidId(projectId) && isValidProject(incoming())
+        && incoming().projectId == projectId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isL1();
+      allow update: if isVerified() && isValidId(projectId) && isValidProject(incoming())
+        && incoming().projectId == existing().projectId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isL1();
+      allow delete: if isL1() && isValidId(projectId) && projectId != 'clacket_main';
+    }
+
+    match /crewMembers/{memberId} {
+      allow get: if isSignedIn() && isValidId(memberId) && (resource == null || isValidId(existing().projectId));
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || resource.data.projectId is string);
+      allow create: if isVerified() && isValidId(memberId) && isValidCrewMember(incoming())
+        && incoming().memberId == memberId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isL1();
+      allow update: if isVerified() && isValidId(memberId) && isValidCrewMember(incoming())
+        && incoming().memberId == existing().memberId
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isL1()
+          || (isL2() && existing().department == userDepartment() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'tasksCompleted', 'onTimeRate', 'stagesLogged', 'avgRsvpMinutes', 'updatedAt']))
+          || (existing().assignedUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'avgRsvpMinutes', 'updatedAt']))
+        );
+      allow delete: if isL1() && isValidId(memberId);
+    }
+
+    match /crewPrivate/{memberId} {
+      allow get: if isSignedIn() && isValidId(memberId) && (isL1() || (resource != null && existing().assignedUid == request.auth.uid));
+      allow list: if isSignedIn() && (
+        isL1()
+        || resource.data.assignedUid == request.auth.uid
+      );
+      allow create: if isVerified() && isValidId(memberId) && isValidCrewPrivate(incoming())
+        && incoming().memberId == memberId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isL1();
+      allow update: if isVerified() && isValidId(memberId) && isValidCrewPrivate(incoming())
+        && incoming().memberId == existing().memberId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isL1();
+      allow delete: if isL1() && isValidId(memberId);
+    }
+
+    match /scheduleScenes/{sceneId} {
+      allow get: if isSignedIn() && isValidId(sceneId) && (resource == null || isValidId(existing().projectId));
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || resource.data.projectId is string);
+      allow create: if isVerified() && isValidId(sceneId) && isValidScheduleScene(incoming())
+        && incoming().sceneId == sceneId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isL1();
+      allow update: if isVerified() && isValidId(sceneId) && isValidScheduleScene(incoming())
+        && incoming().sceneId == existing().sceneId
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isL1()
+          || (isL2() && incoming().diff(existing()).affectedKeys().hasOnly(['shootDay', 'shootDateIso', 'status', 'conflictNote', 'setupMinutes', 'extrasNeededCount', 'locked', 'revisionColor', 'updatedAt']))
+        );
+      allow delete: if isL1() && isValidId(sceneId);
+    }
+
+    match /callSheets/{callSheetId} {
+      allow get: if isSignedIn() && isValidId(callSheetId) && (resource == null || isValidId(existing().projectId));
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || resource.data.projectId is string);
+      allow create: if isVerified() && isValidId(callSheetId) && isValidCallSheet(incoming())
+        && incoming().callSheetId == callSheetId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isL1() || isL2());
+      allow update: if isVerified() && isValidId(callSheetId) && isValidCallSheet(incoming())
+        && incoming().callSheetId == existing().callSheetId
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isL1()
+          || (isL2() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'location', 'locationAddress', 'weatherSummary', 'sunrise', 'sunset', 'generalCallTime', 'deptCallTimes', 'sceneIds', 'safetyNotes', 'published', 'updatedAt']))
+        );
+      allow delete: if isL1() && isValidId(callSheetId);
+
+      match /rsvps/{memberId} {
+        allow get: if isSignedIn() && isValidId(callSheetId) && isValidId(memberId) && (resource == null || isValidId(existing().projectId));
+        allow list: if isSignedIn() && (isBootstrappedAdmin() || resource.data.projectId is string);
+        allow create: if isVerified() && isValidId(callSheetId) && isValidId(memberId) && isValidRsvp(incoming())
+          && incoming().callSheetId == callSheetId
+          && incoming().memberId == memberId
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/callSheets/$(callSheetId))
+          && (isL1() || isL2() || incoming().confirmedByUid == request.auth.uid);
+        allow update: if isVerified() && isValidId(callSheetId) && isValidId(memberId) && isValidRsvp(incoming())
+          && incoming().callSheetId == existing().callSheetId
+          && incoming().memberId == existing().memberId
+          && incoming().ownerId == existing().ownerId
+          && incoming().projectId == existing().projectId
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/callSheets/$(callSheetId))
+          && (
+            isL1()
+            || (incoming().diff(existing()).affectedKeys().hasOnly(['confirmed', 'confirmedByUid', 'note', 'updatedAt']) && incoming().confirmedByUid == request.auth.uid)
+          );
+        allow delete: if isL1() && isValidId(callSheetId) && isValidId(memberId);
+      }
+    }
+
+    match /dailyReports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && (resource == null || isValidId(existing().projectId));
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || resource.data.projectId is string);
+      allow create: if isVerified() && isValidId(reportId) && isValidDailyReport(incoming())
+        && incoming().reportId == reportId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isL1() || isL2());
+      allow update: if isVerified() && isValidId(reportId) && isValidDailyReport(incoming())
+        && incoming().reportId == existing().reportId
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isL1()
+          || (isL2() && incoming().diff(existing()).affectedKeys().hasOnly(['shotEighths', 'completedSetups', 'wrapTime', 'delayMinutes', 'delayReason', 'sceneNotes', 'updatedAt']))
+        );
+      allow delete: if isL1() && isValidId(reportId);
+    }
+
+    match /tasks/{taskId} {
+      allow get: if isSignedIn() && isValidId(taskId) && (resource == null || canAccessTaskVisibility(existing().visibility));
+      allow list: if isSignedIn() && resource.data.projectId is string && (
+        isL1()
+        || (isL2() && resource.data.visibility in ['l1_l2', 'l1_l3', 'all_crew'])
+        || (isL3() && resource.data.visibility in ['l1_l3', 'all_crew'])
+        || resource.data.visibility == 'all_crew'
+      );
+      allow create: if isVerified() && isValidId(taskId) && isValidTask(incoming())
+        && incoming().taskId == taskId
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isL1()
+          || (isL2() && incoming().visibility in ['l1_l2', 'l1_l3', 'all_crew'])
+        );
+      allow update: if isVerified() && isValidId(taskId) && isValidTask(incoming())
+        && incoming().taskId == existing().taskId
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isL1()
+          || (isL2() && existing().status != 'approved' && existing().visibility != 'l1_only' && incoming().visibility in ['l1_l2', 'l1_l3', 'all_crew'] && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'phase', 'department', 'visibility', 'sceneId', 'sceneNumber', 'shootDay', 'startDateIso', 'dependsOnTaskIds', 'milestoneTag', 'assigneeMemberId', 'assigneeName', 'assigneeUid', 'priority', 'status', 'dueDateIso', 'stages', 'progressPercent', 'updatedAt']))
+          || (isL3() && existing().status != 'approved' && existing().visibility in ['l1_l3', 'all_crew'] && incoming().status != 'approved' && incoming().diff(existing()).affectedKeys().hasOnly(['stages', 'progressPercent', 'status', 'updatedAt']))
+          || (existing().status != 'approved' && existing().visibility == 'all_crew' && incoming().status in ['queued', 'in_progress', 'pending_review'] && incoming().diff(existing()).affectedKeys().hasOnly(['stages', 'progressPercent', 'status', 'updatedAt']))
+        );
+      allow delete: if isL1() && isValidId(taskId);
+    }
+
+    match /budgetItems/{itemId} {
+      allow get: if isSignedIn() && isValidId(itemId) && isL1();
+      allow list: if isSignedIn() && isL1() && (isBootstrappedAdmin() || resource.data.projectId is string);
+      allow create: if isVerified() && isValidId(itemId) && isValidBudgetItem(incoming())
+        && incoming().itemId == itemId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isL1();
+      allow update: if isVerified() && isValidId(itemId) && isValidBudgetItem(incoming())
+        && incoming().itemId == existing().itemId
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isL1();
+      allow delete: if isL1() && isValidId(itemId);
+    }
+
+    match /documents/{docId} {
+      allow get: if isSignedIn() && isValidId(docId) && isL1ToL3();
+      allow list: if isSignedIn() && isL1ToL3() && (
+        isBootstrappedAdmin()
+        || resource.data.ownerId == request.auth.uid
+        || resource.data.visibility == 'l1_l3'
+      );
+      allow create: if isVerified() && isValidId(docId) && isValidDocument(incoming())
+        && incoming().docId == docId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isL1() || isL2());
+      allow update: if isVerified() && isValidId(docId) && isValidDocument(incoming())
+        && incoming().docId == existing().docId
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isL1()
+          || (isL2() && existing().department == userDepartment() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'version', 'summary', 'updatedAt']))
+        );
+      allow delete: if isL1() && isValidId(docId);
+    }
+
+    match /messages/{messageId} {
+      allow get: if isSignedIn() && isValidId(messageId) && (resource == null || canAccessMessageChannel(existing().channel));
+      allow list: if isSignedIn() && resource.data.projectId is string && (
+        isL1()
+        || (isL1ToL3() && resource.data.channel in ['general', 'production', 'cinematography', 'editing', 'art_support'])
+        || resource.data.channel == 'general'
+      );
+      allow create: if isVerified() && isValidId(messageId) && isValidMessage(incoming())
+        && incoming().messageId == messageId
+        && incoming().senderUid == request.auth.uid
+        && canAccessMessageChannel(incoming().channel)
+        && (isL1() || incoming().senderRole == userRole())
+        && incoming().createdAt == request.time;
+      allow update: if isVerified() && isValidId(messageId) && isValidMessage(incoming())
+        && incoming().messageId == existing().messageId
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().channel == existing().channel
+        && incoming().senderUid == existing().senderUid
+        && incoming().createdAt == existing().createdAt
+        && (isL1() || isL2())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['pinned']);
+      allow delete: if isSignedIn() && isValidId(messageId) && (isL1() || existing().senderUid == request.auth.uid);
+    }
+
+    match /notifications/{notifId} {
+      allow get: if isSignedIn() && isValidId(notifId) && (resource == null || isValidId(existing().projectId));
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || resource.data.projectId is string);
+      allow create: if isVerified() && isValidId(notifId) && isValidNotification(incoming())
+        && incoming().notifId == notifId
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isL1ToL3();
+      allow update: if isVerified() && isValidId(notifId) && isValidNotification(incoming())
+        && incoming().notifId == existing().notifId
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isL1()
+          || incoming().diff(existing()).affectedKeys().hasOnly(['readByUids', 'updatedAt'])
+        );
+      allow delete: if isL1() && isValidId(notifId);
+    }
+
+    match /automationRules/{ruleId} {
+      allow get: if isSignedIn() && isValidId(ruleId) && (isL1() || isL2());
+      allow list: if isSignedIn() && (isL1() || isL2()) && (
+        isBootstrappedAdmin()
+        || resource.data.ownerId == request.auth.uid
+        || resource.data.visibility == 'l1_l2'
+      );
+      allow create: if isVerified() && isValidId(ruleId) && isValidAutomationRule(incoming())
+        && incoming().ruleId == ruleId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isL1();
+      allow update: if isVerified() && isValidId(ruleId) && isValidAutomationRule(incoming())
+        && incoming().ruleId == existing().ruleId
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isL1()
+          || (isL2() && incoming().diff(existing()).affectedKeys().hasOnly(['enabled', 'runsCount', 'updatedAt']))
+        );
+      allow delete: if isL1() && isValidId(ruleId);
+    }
+
+    match /storyboardShots/{shotId} {
+      allow get: if isSignedIn() && isValidId(shotId) && (resource == null || isValidId(existing().projectId));
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || resource.data.projectId is string);
+      allow create: if isVerified() && isValidId(shotId) && isValidStoryboardShot(incoming())
+        && incoming().shotId == shotId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isL1() || isL2());
+      allow update: if isVerified() && isValidId(shotId) && isValidStoryboardShot(incoming())
+        && incoming().shotId == existing().shotId
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isL1()
+          || (isL2() && incoming().diff(existing()).affectedKeys().hasOnly(['sceneId', 'sceneNumber', 'shotNumber', 'orderIndex', 'title', 'setId', 'lightingMood', 'shotSize', 'cameraAngle', 'cameraMovement', 'cameraBodyId', 'lensBrandId', 'focalLengthMm', 'tStop', 'focusDistanceM', 'aspectRatio', 'durationSec', 'actors', 'actionNotes', 'dialogue', 'directorNotes', 'previz3dState', 'updatedAt']))
+          || (isL3() && incoming().diff(existing()).affectedKeys().hasOnly(['actors', 'actionNotes', 'directorNotes', 'previz3dState', 'updatedAt']))
+        );
+      allow delete: if (isL1() || isL2()) && isValidId(shotId);
+    }
+
+    match /scriptBreakdowns/{breakdownId} {
+      allow get: if isSignedIn() && isValidId(breakdownId) && isL1ToL3();
+      allow list: if isSignedIn() && isL1ToL3() && (
+        isBootstrappedAdmin()
+        || resource.data.ownerId == request.auth.uid
+        || resource.data.visibility == 'l1_l3'
+      );
+      allow create: if isVerified() && isValidId(breakdownId) && isValidScriptBreakdown(incoming())
+        && incoming().breakdownId == breakdownId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isL1() || isL2());
+      allow update: if isVerified() && isValidId(breakdownId) && isValidScriptBreakdown(incoming())
+        && incoming().breakdownId == existing().breakdownId
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isL1()
+          || isL2()
+          || (isL3() && incoming().diff(existing()).affectedKeys().hasOnly(['linedCoverage', 'updatedByName', 'updatedAt']))
+        );
+      allow delete: if isL1() && isValidId(breakdownId);
+    }
+
+    match /continuityLogs/{takeId} {
+      allow get: if isSignedIn() && isValidId(takeId) && (resource == null || isValidId(existing().projectId));
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || resource.data.projectId is string);
+      allow create: if isVerified() && isValidId(takeId) && isValidContinuityTake(incoming())
+        && incoming().takeId == takeId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isL1ToL3();
+      allow update: if isVerified() && isValidId(takeId) && isValidContinuityTake(incoming())
+        && incoming().takeId == existing().takeId
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isL1()
+          || isL2()
+          || (isL3() && existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'isCircleTake', 'eyeline', 'continuityNotes', 'durationSec', 'lensSpec', 'updatedAt']))
+        );
+      allow delete: if (isL1() || isL2()) && isValidId(takeId);
+    }
+
+    match /dailiesReviews/{reviewId} {
+      allow get: if isSignedIn() && isValidId(reviewId) && isL1ToL3();
+      allow list: if isSignedIn() && isL1ToL3() && (
+        isBootstrappedAdmin()
+        || resource.data.ownerId == request.auth.uid
+        || resource.data.visibility == 'l1_l3'
+      );
+      allow create: if isVerified() && isValidId(reviewId) && isValidDailiesReview(incoming())
+        && incoming().reviewId == reviewId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isL1() || isL2());
+      allow update: if isVerified() && isValidId(reviewId) && isValidDailiesReview(incoming())
+        && incoming().reviewId == existing().reviewId
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isL1()
+          || (isL2() && existing().status != 'approved' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'comments', 'version', 'videoUrl', 'localVideoId', 'durationSec', 'fps', 'updatedAt']))
+          || (isL3() && existing().status != 'approved' && incoming().status == existing().status && incoming().diff(existing()).affectedKeys().hasOnly(['comments', 'updatedAt']))
+        );
+      allow delete: if isL1() && isValidId(reviewId);
+    }
+
+    match /locations/{locationId} {
+      allow get: if isSignedIn() && isValidId(locationId) && (resource == null || isValidId(existing().projectId));
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || resource.data.projectId is string);
+      allow create: if isVerified() && isValidId(locationId) && isValidLocation(incoming())
+        && incoming().locationId == locationId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isL1() || isL2());
+      allow update: if isVerified() && isValidId(locationId) && isValidLocation(incoming())
+        && incoming().locationId == existing().locationId
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isL1() || isL2());
+      allow delete: if isL1() && isValidId(locationId);
+    }
+
+    match /equipmentItems/{equipmentId} {
+      allow get: if isSignedIn() && isValidId(equipmentId) && isL1ToL3();
+      allow list: if isSignedIn() && isL1ToL3() && (
+        isBootstrappedAdmin()
+        || resource.data.ownerId == request.auth.uid
+        || resource.data.visibility == 'l1_l3'
+      );
+      allow create: if isVerified() && isValidId(equipmentId) && isValidEquipmentItem(incoming())
+        && incoming().equipmentId == equipmentId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isL1() || isL2());
+      allow update: if isVerified() && isValidId(equipmentId) && isValidEquipmentItem(incoming())
+        && incoming().equipmentId == existing().equipmentId
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isL1()
+          || (isL2() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assignedShootDays', 'notes', 'quantity', 'updatedAt']))
+        );
+      allow delete: if isL1() && isValidId(equipmentId);
+    }
+
+    match /timecards/{timecardId} {
+      allow get: if isSignedIn() && isValidId(timecardId) && isL1ToL3();
+      allow list: if isSignedIn() && isL1ToL3() && (
+        isBootstrappedAdmin()
+        || resource.data.ownerId == request.auth.uid
+        || resource.data.visibility == 'l1_l3'
+      );
+      allow create: if isVerified() && isValidId(timecardId) && isValidTimecard(incoming())
+        && incoming().timecardId == timecardId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isL1ToL3();
+      allow update: if isVerified() && isValidId(timecardId) && isValidTimecard(incoming())
+        && incoming().timecardId == existing().timecardId
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isL1()
+          || (isL2() && incoming().diff(existing()).affectedKeys().hasOnly(['callIn', 'mealOut', 'mealIn', 'wrapOut', 'regularHours', 'overtimeHours', 'mealPenaltyCount', 'status', 'notes', 'updatedAt']))
+          || (isL3() && existing().ownerId == request.auth.uid && existing().status != 'approved' && incoming().status != 'approved' && incoming().diff(existing()).affectedKeys().hasOnly(['callIn', 'mealOut', 'mealIn', 'wrapOut', 'regularHours', 'overtimeHours', 'mealPenaltyCount', 'status', 'notes', 'updatedAt']))
+        );
+      allow delete: if isL1() && isValidId(timecardId);
+    }
+
+    match /purchaseOrders/{poId} {
+      allow get: if isSignedIn() && isValidId(poId) && isL1();
+      allow list: if isSignedIn() && isL1() && (isBootstrappedAdmin() || resource.data.projectId is string);
+      allow create: if isVerified() && isValidId(poId) && isValidPurchaseOrder(incoming())
+        && incoming().poId == poId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isL1();
+      allow update: if isVerified() && isValidId(poId) && isValidPurchaseOrder(incoming())
+        && incoming().poId == existing().poId
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isL1();
+      allow delete: if isL1() && isValidId(poId);
+    }
+
+    match /extrasRegistry/{extraId} {
+      allow get: if isSignedIn() && isValidId(extraId) && isL1ToL3();
+      allow list: if isSignedIn() && isL1ToL3() && (
+        isBootstrappedAdmin()
+        || resource.data.ownerId == request.auth.uid
+        || resource.data.visibility == 'l1_l3'
+      );
+      allow create: if isVerified() && isValidId(extraId) && isValidExtraPerson(incoming())
+        && incoming().extraId == extraId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isL1() || isL2());
+      allow update: if isVerified() && isValidId(extraId) && isValidExtraPerson(incoming())
+        && incoming().extraId == existing().extraId
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isL1()
+          || isL2()
+          || (isL3() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'voucherSigned', 'wardrobeNote', 'makeupNote', 'updatedAt']))
+        );
+      allow delete: if (isL1() || isL2()) && isValidId(extraId);
+    }
+
+    match /lookbookAssets/{assetId} {
+      allow get: if isSignedIn() && isValidId(assetId) && (resource == null || isValidId(existing().projectId));
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || resource.data.projectId is string);
+      allow create: if isVerified() && isValidId(assetId) && isValidLookbookAsset(incoming())
+        && incoming().assetId == assetId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isL1ToL3();
+      allow update: if isVerified() && isValidId(assetId) && isValidLookbookAsset(incoming())
+        && incoming().assetId == existing().assetId
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isL1ToL3();
+      allow delete: if isL1() && isValidId(assetId);
+    }
+
+    match /deptPackages/{packageId} {
+      allow get: if isSignedIn() && isValidId(packageId) && isL1ToL3();
+      allow list: if isSignedIn() && isL1ToL3() && (
+        isBootstrappedAdmin()
+        || resource.data.ownerId == request.auth.uid
+        || resource.data.visibility == 'l1_l3'
+      );
+      allow create: if isVerified() && isValidId(packageId) && isValidDepartmentPackage(incoming())
+        && incoming().packageId == packageId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isL1ToL3();
+      allow update: if isVerified() && isValidId(packageId) && isValidDepartmentPackage(incoming())
+        && incoming().packageId == existing().packageId
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isL1()
+          || isL2()
+          || (isL3() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']))
+        );
+      allow delete: if isL1() && isValidId(packageId);
+    }
+
+    match /availabilities/{blockId} {
+      allow get: if isSignedIn() && isValidId(blockId) && (resource == null || isValidId(existing().projectId));
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || resource.data.projectId is string);
+      allow create: if isVerified() && isValidId(blockId) && isValidAvailabilityBlock(incoming())
+        && incoming().blockId == blockId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isL1() || isL2());
+      allow update: if isVerified() && isValidId(blockId) && isValidAvailabilityBlock(incoming())
+        && incoming().blockId == existing().blockId
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isL1() || isL2());
+      allow delete: if (isL1() || isL2()) && isValidId(blockId);
+    }
+
+    match /voiceWasteTasks/{wasteId} {
+      allow get: if isSignedIn() && isValidId(wasteId) && (resource == null || isValidId(existing().projectId));
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || resource.data.projectId is string);
+      allow create: if isVerified() && isValidId(wasteId) && isValidVoiceWasteTask(incoming())
+        && incoming().wasteId == wasteId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isL1() || isL2() || incoming().status in ['raw', 'suggested', 'open']);
+      allow update: if isVerified() && isValidId(wasteId) && isValidVoiceWasteTask(incoming())
+        && incoming().wasteId == existing().wasteId
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isL1()
+          || isL2()
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            && incoming().status in ['raw', 'suggested', 'open', 'done', 'resolved']
+          )
+        );
+      allow delete: if (isL1() || isL2()) && isValidId(wasteId);
+    }
+
+    match /postStages/{stageId} {
+      allow get: if isSignedIn() && isValidId(stageId) && isL1ToL3();
+      allow list: if isSignedIn() && isL1ToL3() && (
+        isBootstrappedAdmin()
+        || resource.data.ownerId == request.auth.uid
+        || resource.data.visibility == 'l1_l3'
+      );
+      allow create: if isVerified() && isValidId(stageId) && isValidPostStage(incoming())
+        && incoming().stageId == stageId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isL1ToL3();
+      allow update: if isVerified() && isValidId(stageId) && isValidPostStage(incoming())
+        && incoming().stageId == existing().stageId
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isL1()
+          || (existing().status != 'approved' && isL2())
+          || (existing().status != 'approved' && isL3() && incoming().status != 'approved' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'progressPercent', 'notes', 'updatedAt']))
+        );
+      allow delete: if isL1() && isValidId(stageId);
+    }
+
+    match /festivalTargets/{targetId} {
+      allow get: if isSignedIn() && isValidId(targetId) && isL1ToL3();
+      allow list: if isSignedIn() && isL1ToL3() && (
+        isBootstrappedAdmin()
+        || resource.data.ownerId == request.auth.uid
+        || resource.data.visibility == 'l1_l3'
+      );
+      allow create: if isVerified() && isValidId(targetId) && isValidFestivalTarget(incoming())
+        && incoming().targetId == targetId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (isL1() || isL2());
+      allow update: if isVerified() && isValidId(targetId) && isValidFestivalTarget(incoming())
+        && incoming().targetId == existing().targetId
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isL1() || isL2());
+      allow delete: if isL1() && isValidId(targetId);
+    }
+
+    match /auditLogs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && isL1();
+      allow list: if isSignedIn() && isL1() && (isBootstrappedAdmin() || resource.data.projectId is string);
+      allow create: if isVerified() && isValidId(logId) && isValidAuditLog(incoming())
+        && incoming().logId == logId
+        && incoming().actorUid == request.auth.uid
+        && (isL1() || incoming().actorRole == userRole())
+        && incoming().createdAt == request.time
+        && isL1ToL3();
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /actorScriptNotes/{noteId} {
+      allow get: if isSignedIn() && isValidId(noteId) && (resource == null || isValidId(existing().projectId));
+      allow list: if isSignedIn() && (isBootstrappedAdmin() || resource.data.projectId is string);
+      allow create: if isVerified() && isValidId(noteId) && isValidActorScriptNote(incoming())
+        && incoming().noteId == noteId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(noteId) && isValidActorScriptNote(incoming())
+        && incoming().noteId == existing().noteId
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isL1()
+          || isL2()
+          || (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['beforeEmotion', 'peakBeat', 'afterEmotion', 'keyLine', 'wardrobeNote', 'continuityProp', 'personalNote', 'updatedAt']))
+          || incoming().diff(existing()).affectedKeys().hasOnly(['personalNote', 'updatedAt'])
+        );
+      allow delete: if isSignedIn() && isValidId(noteId) && (isL1() || isL2() || existing().ownerId == request.auth.uid);
+    }
+
+    match /ditBackupLogs/{backupId} {
+      allow get: if isSignedIn() && isValidId(backupId) && isL1ToL3();
+      allow list: if isSignedIn() && isL1ToL3() && (
+        isBootstrappedAdmin()
+        || resource.data.ownerId == request.auth.uid
+        || resource.data.visibility == 'l1_l3'
+      );
+      allow create: if isVerified() && isValidId(backupId) && isValidDitBackupLog(incoming())
+        && incoming().backupId == backupId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isL1ToL3();
+      allow update: if isVerified() && isValidId(backupId) && isValidDitBackupLog(incoming())
+        && incoming().backupId == existing().backupId
+        && incoming().ownerId == existing().ownerId
+        && incoming().projectId == existing().projectId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isL1ToL3();
+      allow delete: if (isL1() || isL2()) && isValidId(backupId);
+    }
+  }
+}
